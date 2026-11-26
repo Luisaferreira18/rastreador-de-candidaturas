@@ -10,7 +10,14 @@ export type InboxData = {
   pending: InboxItem[];
   history: InboxItem[];
   applications: { id: string; company: string; role_title: string; stage: Tables<"applications">["stage"]; applied_at: string | null; updated_at: string }[];
-  settings: { hasToken: boolean; tokenCreatedAt: string | null; autoApply: boolean; lastEmailAt: string | null };
+  settings: {
+    hasToken: boolean;
+    tokenCreatedAt: string | null;
+    autoApply: boolean;
+    lastEmailAt: string | null;
+    /** Última vez que o script do Google falou com o app. */
+    lastContactAt: string | null;
+  };
 };
 
 function loadError(error: unknown): Error {
@@ -65,6 +72,7 @@ export async function getInboxData(): Promise<InboxData> {
       tokenCreatedAt: settings.data?.inbox_token_created_at ?? null,
       autoApply: settings.data?.auto_apply ?? true,
       lastEmailAt: lastEmail.data?.received_at ?? null,
+      lastContactAt: settings.data?.inbox_last_contact_at ?? null,
     },
   };
 }

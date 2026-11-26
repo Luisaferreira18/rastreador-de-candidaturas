@@ -43,6 +43,7 @@ const gupyJob = {
   applicationDeadline: "2026-12-05T00:00:00.000Z",
   description: "Você vai trabalhar com SQL e Python, criando dashboards no Power BI.",
   careerPageName: "Estágio Vertem",
+  careerPageLogo: "https://attachments.gupy.io/production/companies/1/career/2/images/logo.png",
   type: "vacancy_type_internship",
   publishedDate: "2026-10-16T18:10:25.749Z",
   workplaceType: "hybrid",
@@ -152,7 +153,10 @@ describe("Gupy", () => {
       jobType: "estagio",
       otherType: null,
       deadline: "2026-12-05",
+      logoUrl: "https://attachments.gupy.io/production/companies/1/career/2/images/logo.png",
     });
+    // Logo sem https não entra.
+    expect(normalizeGupyJob({ ...gupyJob, careerPageLogo: "http://exemplo.com/logo.png" })?.logoUrl).toBeNull();
     expect(gupyCompanyName("Youse Seguros | Programa de Estágio 2026", undefined)).toBe("Youse Seguros");
     expect(gupyCompanyName("KOVI ❤️", undefined)).toBe("KOVI");
     expect(gupyCompanyName("Instituto Infnet - Venha ser estagiário ou trainee!", undefined)).toBe("Instituto Infnet");
@@ -650,6 +654,7 @@ describe("perfil e candidatura", () => {
       application_id: null,
       found_at: "2026-10-20T09:00:00Z",
       resolved_at: null,
+      logo_url: "https://attachments.gupy.io/vertem.png",
     } satisfies JobLead;
     expect(leadToApplication(lead, ["estagio"])).toMatchObject({
       company: "Vertem",
@@ -662,6 +667,7 @@ describe("perfil e candidatura", () => {
       stage: "quero_candidatar",
       priority: "alta",
       salary_cents: 100_000,
+      logo_url: "https://attachments.gupy.io/vertem.png",
       notes: expect.stringContaining("Inscrições até 05/12/2026."),
     });
     const { notes } = leadToApplication(lead, ["estagio"]);

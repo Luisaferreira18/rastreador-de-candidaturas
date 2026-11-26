@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Novo concurso" };
 
 export default function NewConcursoPage({ searchParams }: PageProps<"/concursos/novo">) {
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
+    <div className="w-full max-w-3xl px-4 py-6 sm:px-6">
       <Button variant="ghost" size="sm" asChild className="mb-4 -ml-2 text-muted-foreground">
         <Link href="/concursos">
           <ArrowLeft /> Voltar aos concursos

@@ -101,6 +101,7 @@ export async function runSearchForUser(
       score: job.score,
       reasons: job.reasons.slice(0, 10),
       warnings: job.warnings.slice(0, 10),
+      logo_url: job.logoUrl ?? null,
     }));
     const { data, error } = await supabase
       .from("job_leads")

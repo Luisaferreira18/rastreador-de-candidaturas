@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Lista" };
 
 export default function ListPage() {
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-5 px-4 py-6 sm:px-6">
+    <div className="w-full max-w-7xl space-y-5 px-4 py-6 sm:px-6">
       <PageHeader
         title="Lista"
         description="Busque, filtre e ordene todas as suas candidaturas."

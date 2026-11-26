@@ -75,7 +75,7 @@ export function ApplicationCard({
       />
 
       <div className="pointer-events-none relative flex items-start gap-2.5">
-        <CompanyAvatar name={card.company} />
+        <CompanyAvatar name={card.company} logoUrl={card.logo_url} />
         <div className="min-w-0 flex-1 pr-5">
           <p className="truncate text-sm leading-5 font-medium">{card.company}</p>
           <p className="line-clamp-2 text-xs leading-4 text-muted-foreground">{card.role_title}</p>

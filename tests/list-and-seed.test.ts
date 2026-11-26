@@ -12,6 +12,7 @@ import { STAGE_KEYS } from "@/lib/stages";
 function summary(partial: Partial<ApplicationSummary> & { id: string; company: string }): ApplicationSummary {
   return {
     user_id: "u",
+    logo_url: null,
     role_title: "Estágio",
     job_type: "estagio",
     job_url: null,

@@ -200,7 +200,7 @@ export function ApplicationsTable({ applications, today }: { applications: Appli
                         href={`/candidaturas/${application.id}`}
                         className="flex items-center gap-2.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                       >
-                        <CompanyAvatar name={application.company} className="size-7" />
+                        <CompanyAvatar name={application.company} logoUrl={application.logo_url} className="size-7" />
                         <span className="min-w-0">
                           <span className="block truncate font-medium">{application.company}</span>
                           <span className="block truncate text-xs text-muted-foreground">{application.role_title}</span>
@@ -245,7 +245,7 @@ export function ApplicationsTable({ applications, today }: { applications: Appli
                   href={`/candidaturas/${application.id}`}
                   className="flex items-center gap-3 px-3 py-3 transition-colors hover:bg-accent/50"
                 >
-                  <CompanyAvatar name={application.company} />
+                  <CompanyAvatar name={application.company} logoUrl={application.logo_url} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{application.company}</span>
                     <span className="block truncate text-xs text-muted-foreground">{application.role_title}</span>

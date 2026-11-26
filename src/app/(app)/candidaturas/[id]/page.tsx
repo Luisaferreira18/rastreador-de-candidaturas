@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: PageProps<"/candidaturas/[id]
 
 export default function ApplicationPage({ params }: PageProps<"/candidaturas/[id]">) {
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
+    <div className="w-full max-w-6xl px-4 py-6 sm:px-6">
       <Button variant="ghost" size="sm" asChild className="mb-4 -ml-2 text-muted-foreground">
         <Link href="/quadro">
           <ArrowLeft /> Voltar ao quadro
@@ -75,7 +75,7 @@ async function ApplicationDetail({ params }: { params: Promise<{ id: string }> }
     <div className="space-y-6">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex min-w-0 items-start gap-3">
-          <CompanyAvatar name={application.company} className="size-11 rounded-lg text-sm" />
+          <CompanyAvatar name={application.company} logoUrl={application.logo_url} className="size-11 rounded-lg text-sm" />
           <div className="min-w-0 space-y-1.5">
             <h1 className="text-xl leading-tight font-semibold tracking-tight sm:text-2xl">{application.company}</h1>
             <p className="text-sm text-muted-foreground">{application.role_title}</p>

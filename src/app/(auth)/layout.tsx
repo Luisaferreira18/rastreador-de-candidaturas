@@ -66,7 +66,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
             ))}
           </ul>
         </div>
-        <p className="relative text-xs text-muted-foreground">Feito com Next.js, Supabase e muito café.</p>
+        <p className="relative text-xs text-muted-foreground">Grátis. Seus dados ficam só na sua conta.</p>
       </aside>
 
       <main className="flex flex-col px-4 py-8 sm:px-8">

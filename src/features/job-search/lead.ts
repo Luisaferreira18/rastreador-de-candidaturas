@@ -36,6 +36,7 @@ export function leadToApplication(
     priority: lead.score >= 85 ? "alta" : "media",
     notes,
     position: topPosition(),
+    logo_url: lead.logo_url,
   };
 }
 

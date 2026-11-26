@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Vagas sugeridas" };
 
 export default function JobLeadsPage() {
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-6 sm:px-6">
+    <div className="w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6">
       <PageHeader
         title="Vagas sugeridas"
         description="Vagas abertas que combinam com o seu perfil, buscadas todo dia na Gupy e nas páginas de carreira de empresas."

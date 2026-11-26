@@ -197,6 +197,7 @@ type JobLeadRow = {
   application_id: string | null;
   found_at: string;
   resolved_at: string | null;
+  logo_url: string | null;
 };
 
 export type Database = {
@@ -207,6 +208,7 @@ export type Database = {
     Tables: {
       applications: {
         Row: {
+          logo_url: string | null;
           id: string;
           user_id: string;
           company: string;
@@ -227,6 +229,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          logo_url?: string | null;
           id?: string;
           user_id?: string;
           company: string;
@@ -247,6 +250,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          logo_url?: string | null;
           id?: string;
           user_id?: string;
           company?: string;
@@ -359,6 +363,7 @@ export type Database = {
           whatsapp_linked_at: string | null;
           whatsapp_link_code_hash: string | null;
           whatsapp_link_expires_at: string | null;
+          inbox_last_contact_at: string | null;
         };
         Insert: {
           user_id?: string;
@@ -562,6 +567,10 @@ export type Database = {
       inbox_ingest: {
         Args: { p_token: string; p_items: Json };
         Returns: number;
+      };
+      inbox_touch: {
+        Args: { p_token: string };
+        Returns: undefined;
       };
       job_alert_context: {
         Args: { p_token: string };

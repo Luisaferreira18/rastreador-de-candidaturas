@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Editar concurso" };
 
 export default function EditConcursoPage({ params }: PageProps<"/concursos/[id]/editar">) {
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
+    <div className="w-full max-w-3xl px-4 py-6 sm:px-6">
       <Suspense
         fallback={
           <>

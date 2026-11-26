@@ -18,19 +18,18 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Conexões" };
 
-const EMAIL_STEPS = [
-  "Escolha o horário do resumo e clique em gerar. O script já vem com um token pessoal, que só funciona para a sua conta.",
-  'Abra script.google.com, clique em "Novo projeto", apague o que estiver lá, cole o script e salve (Ctrl+S).',
-  'No topo, escolha "configurar" e clique em "Executar". O Google pede autorização para ler o Gmail e enviar e-mails: como o script é seu, ele avisa "app não verificado". Clique em "Avançado" e depois em "Acessar".',
-  "Pronto: os e-mails dos últimos 14 dias entram na hora, o Gmail é conferido a cada 10 minutos e o resumo chega todo dia no horário escolhido.",
-];
-
 export default function ConnectionsPage() {
+  // Sem o número configurado no servidor, o WhatsApp nem aparece: não há o que a pessoa possa fazer.
+  const whatsapp = getWhatsAppConfig() !== null;
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-6 sm:px-6">
+    <div className="w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6">
       <PageHeader
         title="Conexões"
-        description="Respostas das empresas chegando sozinhas, um resumo por dia e um assistente no WhatsApp. Tudo grátis."
+        description={
+          whatsapp
+            ? "Respostas das empresas chegando sozinhas, um resumo por dia e um assistente no WhatsApp. Tudo grátis."
+            : "Respostas das empresas chegando sozinhas e um resumo por dia no seu e-mail. Tudo grátis."
+        }
       />
 
       <Card id="email">
@@ -47,38 +46,31 @@ export default function ConnectionsPage() {
           <Suspense fallback={<Skeleton className="h-5 w-64" />}>
             <EmailStatus />
           </Suspense>
-          <ol className="space-y-3">
-            {EMAIL_STEPS.map((step, index) => (
-              <li key={step} className="flex gap-3 text-sm">
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                  {index + 1}
-                </span>
-                <span className="pt-0.5 text-muted-foreground">{step}</span>
-              </li>
-            ))}
-          </ol>
           <Suspense fallback={<Skeleton className="h-9 w-72" />}>
             <EmailConnect />
           </Suspense>
         </CardContent>
       </Card>
 
-      <Card id="whatsapp">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <MessageCircle className="size-4 text-muted-foreground" /> WhatsApp
-          </CardTitle>
-          <CardDescription>
-            Pergunte ao assistente quando quiser: “resumo”, “prazos”, “andamento” ou o nome de uma empresa. Encaminhe para
-            ele mensagens de recrutadores e elas viram sugestões. Ele só responde quando você escreve, e por isso é grátis.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Suspense fallback={<Skeleton className="h-9 w-48" />}>
-            <WhatsAppSection />
-          </Suspense>
-        </CardContent>
-      </Card>
+      {whatsapp && (
+        <Card id="whatsapp">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <MessageCircle className="size-4 text-muted-foreground" /> WhatsApp
+            </CardTitle>
+            <CardDescription>
+              Pergunte ao assistente quando quiser: “resumo”, “prazos”, “andamento” ou o nome de uma empresa. Encaminhe
+              para ele mensagens de recrutadores e elas viram sugestões. Ele só responde quando você escreve, e por isso é
+              grátis.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Suspense fallback={<Skeleton className="h-9 w-48" />}>
+              <WhatsAppSection />
+            </Suspense>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -98,10 +90,10 @@ export default function ConnectionsPage() {
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-green-600 dark:text-green-400" />
         <p className="text-muted-foreground">
           <strong className="font-medium text-foreground">Privacidade:</strong> o script só envia e-mails de plataformas de
-          recrutamento ou com assunto de processo seletivo, e o app guarda apenas um trecho de cada um. O assistente do
-          WhatsApp só responde ao número que você conectou com o código. Para desligar o e-mail, rode a função{" "}
-          <code className="font-mono text-xs">desligar</code> no script; para o WhatsApp, use o botão Desconectar ou
-          mande “desvincular”.
+          recrutamento ou com assunto de processo seletivo, e o app guarda apenas um trecho de cada um. Para desligar,
+          rode a função <code className="font-mono text-xs">desligar</code> no script.
+          {whatsapp &&
+            " O assistente do WhatsApp só responde ao número que você conectou com o código; para desligá-lo, use o botão Desconectar ou mande “desvincular”."}
         </p>
       </div>
     </div>
@@ -112,16 +104,21 @@ async function EmailStatus() {
   const { settings } = await getInboxData();
   return (
     <p className="text-sm">
-      {settings.hasToken ? (
+      {settings.hasToken && settings.lastContactAt ? (
         <>
           <span className="font-medium text-green-700 dark:text-green-400">Conectado.</span>{" "}
           <span className="text-muted-foreground">
-            {settings.lastEmailAt
-              ? `Última mensagem recebida em ${formatDateTime(settings.lastEmailAt)}.`
-              : "Nenhuma mensagem recebida ainda."}{" "}
-            Se você conectou antes do resumo diário existir, gere o script de novo para recebê-lo.
+            O script conferiu o Gmail pela última vez em {formatDateTime(settings.lastContactAt)}.
           </span>
         </>
+      ) : settings.hasToken ? (
+        <span className="text-muted-foreground">
+          Script gerado.{" "}
+          {settings.lastEmailAt
+            ? `Última mensagem recebida em ${formatDateTime(settings.lastEmailAt)}.`
+            : "Nenhuma mensagem recebida ainda."}{" "}
+          Se você colou o script antes desta versão, gere e cole de novo: daqui para frente ele se atualiza sozinho.
+        </span>
       ) : (
         <span className="text-muted-foreground">Ainda não conectado.</span>
       )}

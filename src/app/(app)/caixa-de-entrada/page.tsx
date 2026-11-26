@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Caixa de entrada" };
 
 export default function InboxPage() {
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6">
+    <div className="w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6">
       <PageHeader
         title="Caixa de entrada"
         description="Sugestões criadas a partir dos seus e-mails e das mensagens que você cola. Confira e aplique com um clique."
@@ -61,9 +61,11 @@ async function InboxContent() {
             <p className="font-medium">{settings.hasToken ? "E-mail conectado" : "E-mail não conectado"}</p>
             <p className="text-xs text-muted-foreground">
               {settings.hasToken
-                ? settings.lastEmailAt
-                  ? `Última mensagem recebida em ${formatDateTime(settings.lastEmailAt)}`
-                  : "Nenhuma mensagem recebida ainda. O script confere o Gmail a cada 10 minutos."
+                ? settings.lastContactAt
+                  ? `O script conferiu o Gmail em ${formatDateTime(settings.lastContactAt)}`
+                  : settings.lastEmailAt
+                    ? `Última mensagem recebida em ${formatDateTime(settings.lastEmailAt)}`
+                    : "Nenhuma mensagem recebida ainda. O script confere o Gmail a cada 10 minutos."
                 : "Conecte o Gmail para as respostas das empresas chegarem sozinhas (grátis)."}
             </p>
           </div>

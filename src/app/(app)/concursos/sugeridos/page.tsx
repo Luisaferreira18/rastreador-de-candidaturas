@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Concursos sugeridos" };
 
 export default function SuggestedConcursosPage() {
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-5 px-4 py-6 sm:px-6">
+    <div className="w-full max-w-5xl space-y-5 px-4 py-6 sm:px-6">
       <PageHeader
         title="Concursos"
         description="Editais abertos que combinam com o seu perfil, buscados todo dia no Diário Oficial da União e nos diários oficiais das suas cidades."

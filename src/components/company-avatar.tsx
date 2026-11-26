@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 
 const PALETTE = [
@@ -17,19 +20,35 @@ function hash(text: string): number {
   return value;
 }
 
-/** Quadradinho com as iniciais da empresa, sempre na mesma cor para o mesmo nome. */
-export function CompanyAvatar({ name, className }: { name: string; className?: string }) {
+/**
+ * Logo da empresa quando a fonte informa; se não houver (ou não carregar),
+ * um quadradinho com as iniciais, sempre na mesma cor para o mesmo nome.
+ */
+export function CompanyAvatar({ name, logoUrl, className }: { name: string; logoUrl?: string | null; className?: string }) {
+  const [broken, setBroken] = useState(false);
+  const base = "inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md text-xs font-semibold";
+
+  if (logoUrl && !broken) {
+    return (
+      <span aria-hidden className={cn(base, "border bg-white p-0.5", className)}>
+        {/* Imagem de outro site, pequena e já pronta: não passa pela otimização do Next. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={logoUrl}
+          alt=""
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          className="size-full object-contain"
+          onError={() => setBroken(true)}
+        />
+      </span>
+    );
+  }
+
   const words = name.trim().split(/\s+/).filter(Boolean);
   const initials = ((words[0]?.[0] ?? "?") + (words[1]?.[0] ?? "")).toUpperCase();
   return (
-    <span
-      aria-hidden
-      className={cn(
-        "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-semibold",
-        PALETTE[hash(name.toLowerCase()) % PALETTE.length],
-        className,
-      )}
-    >
+    <span aria-hidden className={cn(base, PALETTE[hash(name.toLowerCase()) % PALETTE.length], className)}>
       {initials}
     </span>
   );

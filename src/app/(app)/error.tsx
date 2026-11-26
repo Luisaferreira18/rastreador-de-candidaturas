@@ -14,7 +14,7 @@ export default function AppError({ error, retry }: { error: unknown; retry: () =
   }, [error]);
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-16">
+    <div className="w-full max-w-2xl px-4 py-16">
       <EmptyState
         icon={TriangleAlert}
         title="Não foi possível carregar esta página"

@@ -54,7 +54,7 @@ export async function generateMetadata({ params }: PageProps<"/concursos/[id]">)
 
 export default function ConcursoPage({ params }: PageProps<"/concursos/[id]">) {
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
+    <div className="w-full max-w-6xl px-4 py-6 sm:px-6">
       <Button variant="ghost" size="sm" asChild className="mb-4 -ml-2 text-muted-foreground">
         <Link href="/concursos">
           <ArrowLeft /> Voltar aos concursos

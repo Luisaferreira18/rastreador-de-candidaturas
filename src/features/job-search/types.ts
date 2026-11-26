@@ -46,6 +46,8 @@ export type ScrapedJob = {
   detailUrl: string | null;
   /** Descrição e categorias, para procurar as palavras-chave do currículo. */
   text: string;
+  /** Logo da empresa, quando a fonte informa (a Gupy manda). */
+  logoUrl?: string | null;
 };
 
 /** Formação lida do currículo (ou corrigida pela pessoa). */

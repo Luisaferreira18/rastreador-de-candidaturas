@@ -24,7 +24,7 @@ const COVERAGE_TEXT: Record<CityCoverage["status"], (item: CityCoverage) => stri
 
 export default function ConcursoProfilePage() {
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
+    <div className="w-full max-w-3xl px-4 py-6 sm:px-6">
       <Button variant="ghost" size="sm" asChild className="mb-4 -ml-2 text-muted-foreground">
         <Link href="/concursos/sugeridos">
           <ArrowLeft /> Voltar aos concursos sugeridos

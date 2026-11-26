@@ -54,7 +54,10 @@ export function SearchStatus({ stats, autoSearch }: { stats: SearchStats | null;
         <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
           <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
           <span>
-            Não responderam: {stats.errors.join(" · ")}. As outras fontes funcionaram; a próxima busca tenta de novo.
+            {stats.errors.length === 1
+              ? "Uma página de vagas não respondeu desta vez."
+              : `${stats.errors.length} páginas de vagas não responderam desta vez.`}{" "}
+            As outras funcionaram, e a próxima busca tenta de novo.
           </span>
         </p>
       )}

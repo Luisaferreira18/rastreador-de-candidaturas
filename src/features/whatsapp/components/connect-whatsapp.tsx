@@ -49,8 +49,7 @@ export function ConnectWhatsApp({
   if (!enabled) {
     return (
       <p className="text-sm text-muted-foreground">
-        O assistente de WhatsApp ainda não foi configurado neste site. Quem publica o app precisa criar o número na
-        Meta (grátis) e preencher as variáveis do WhatsApp, como explica o README.
+        O assistente de WhatsApp ainda não está disponível.
       </p>
     );
   }

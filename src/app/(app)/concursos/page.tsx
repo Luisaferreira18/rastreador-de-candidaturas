@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: "Concursos" };
 
 export default function ConcursosPage() {
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-5 px-4 py-6 sm:px-6">
+    <div className="w-full max-w-7xl space-y-5 px-4 py-6 sm:px-6">
       <PageHeader
         title="Concursos"
         description="Os concursos que você acompanha, com o cronograma, as matérias e a contagem até a prova."

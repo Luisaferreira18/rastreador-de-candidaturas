@@ -280,6 +280,21 @@ export async function generateInboxToken(): Promise<ActionResult<{ token: string
   return success({ token });
 }
 
+/** Para a tela de conexão perceber, sem recarregar, quando o script rodou pela primeira vez. */
+export async function getInboxContact(): Promise<ActionResult<{ lastContactAt: string | null }>> {
+  const user = await getCurrentUser();
+  if (!user) return failure(SESSION_EXPIRED);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("user_settings")
+    .select("inbox_last_contact_at")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (error) return failure(friendlyDbError(error, "Não foi possível conferir a conexão."));
+  return success({ lastContactAt: data?.inbox_last_contact_at ?? null });
+}
+
 export async function setAutoApply(enabled: boolean): Promise<ActionResult> {
   const user = await getCurrentUser();
   if (!user) return failure(SESSION_EXPIRED);

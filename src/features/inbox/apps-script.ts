@@ -53,12 +53,31 @@ function configurar() {
   verificarEmails(14);
 }
 
+/** Pergunta ao app o que procurar: melhorias na busca chegam sem colar o script de novo. */
+function buscaAtual() {
+  const resposta = UrlFetchApp.fetch(CONFIG.site + "/api/inbox/busca", {
+    headers: { Authorization: "Bearer " + CONFIG.token },
+    muteHttpExceptions: true,
+  });
+  if (resposta.getResponseCode() === 401) {
+    console.log("Token inválido: gere um novo script no app e cole aqui.");
+    return null;
+  }
+  try {
+    return JSON.parse(resposta.getContentText()).busca || BUSCA;
+  } catch (erro) {
+    return BUSCA;
+  }
+}
+
 /** Procura e-mails recentes que combinam com a busca e envia os que ainda não foram enviados. */
 function verificarEmails(dias) {
+  const busca = buscaAtual();
+  if (busca === null) return;
   const propriedades = PropertiesService.getScriptProperties();
   const enviados = JSON.parse(propriedades.getProperty("enviados") || "[]");
   const janela = typeof dias === "number" ? dias : 2;
-  const conversas = GmailApp.search(BUSCA + " newer_than:" + janela + "d", 0, 50);
+  const conversas = GmailApp.search(busca + " newer_than:" + janela + "d", 0, 50);
   const limite = new Date(Date.now() - janela * 24 * 60 * 60 * 1000);
 
   const mensagens = [];

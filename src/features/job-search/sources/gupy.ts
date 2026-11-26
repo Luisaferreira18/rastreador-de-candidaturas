@@ -21,6 +21,7 @@ type GupyJob = {
   name?: string;
   description?: string;
   careerPageName?: string;
+  careerPageLogo?: string;
   type?: string;
   publishedDate?: string;
   applicationDeadline?: string | null;
@@ -131,6 +132,7 @@ export function normalizeGupyJob(job: GupyJob): ScrapedJob | null {
     workload: details.workload,
     detailUrl: null,
     text: text.slice(0, MAX_JOB_TEXT),
+    logoUrl: job.careerPageLogo?.startsWith("https://") && job.careerPageLogo.length <= 500 ? job.careerPageLogo : null,
   };
 }
 

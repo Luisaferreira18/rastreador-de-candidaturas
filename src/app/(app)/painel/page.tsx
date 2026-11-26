@@ -23,7 +23,7 @@ export const metadata: Metadata = { title: "Painel" };
 
 export default function DashboardPage() {
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+    <div className="w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6">
       <PageHeader
         title="Painel"
         description="Como está a sua busca por vagas e concursos, em números."
