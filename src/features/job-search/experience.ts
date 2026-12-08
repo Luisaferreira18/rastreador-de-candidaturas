@@ -88,6 +88,45 @@ const TOLERANCE_MONTHS = 12;
 /** "Experiência sólida" não diz quanto: menos de dois anos dificilmente é sólida. */
 const STRONG_MONTHS = 24;
 
+/**
+ * Cargos que quase sempre pedem experiência, mesmo sem o nível no título:
+ * "Engenheiro de Dados", "Cientista de Dados", "Arquiteto", DevOps, ML.
+ */
+const EXPERIENCED_ROLE =
+  /\bengenheir[oa](?:\(a\))? (?:de )?(?:dados|machine learning|ml|ia|inteligencia artificial)\b|\b(?:data|machine learning|ml|devops) engineers?\b|\bcientista(?:\(a\))? de dados\b|\bdata scientists?\b|\bdevops\b|\bsre\b|site reliability|\barquitet[oa]s?\b|\barchitects?\b/;
+/** A vaga se diz de entrada, no título ou na descrição. */
+const ENTRY_LEVEL =
+  /\b(?:junior|jr)\b|\bestagi|\btrainee\b|inicio de carreira|recem[- ]formad|entry[- ]level|primeiro emprego|early career/;
+/** A descrição diz o nível: "Cientista de Dados Pleno", "profissional sênior". */
+const STATED_LEVEL =
+  /\bpleno\b|\b(?:profissional|perfil|nivel|pessoa|analista|engenheir[oa]|cientista|desenvolvedor[a]?|experiencia(?: profissional)?) (?:[a-z]+ )?(?:senior|sr)\b|\b(?:senior|sr) (?:level|engineer|scientist|developer)\b/;
+
+export type ImpliedLevelFit = { penalty: number; warning: string | null };
+const NO_CHANGE: ImpliedLevelFit = { penalty: 0, warning: null };
+/** A descrição pede pleno ou sênior. */
+export const STATED_LEVEL_PENALTY = 20;
+/** Só o cargo sugere experiência; a descrição não diz o nível. */
+export const IMPLIED_LEVEL_PENALTY = 10;
+
+/**
+ * Cargo sem nível no título que costuma pedir experiência: a nota cai se a
+ * descrição não disser que é de entrada. Não vale para estágio e trainee, para
+ * quem procura pleno ou sênior, nem para quem já soma dois anos de experiência.
+ */
+export function impliedLevelFit(
+  foldedTitle: string,
+  foldedJobText: string,
+  options: { early: boolean; wantsExperienced: boolean; experience: { months: number | null } | null },
+): ImpliedLevelFit {
+  if (options.early || options.wantsExperienced || !EXPERIENCED_ROLE.test(foldedTitle)) return NO_CHANGE;
+  if ((options.experience?.months ?? 0) >= STRONG_MONTHS) return NO_CHANGE;
+  if (ENTRY_LEVEL.test(foldedTitle) || ENTRY_LEVEL.test(foldedJobText)) return NO_CHANGE;
+  if (STATED_LEVEL.test(foldedJobText)) {
+    return { penalty: STATED_LEVEL_PENALTY, warning: "A descrição pede nível pleno ou sênior" };
+  }
+  return { penalty: IMPLIED_LEVEL_PENALTY, warning: "Cargo que costuma pedir experiência, e a descrição não diz que é júnior" };
+}
+
 /** `experience` é null sem currículo; `months` é null quando ele não permitiu somar. */
 export function experienceFit(
   foldedJobText: string,

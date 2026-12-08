@@ -577,6 +577,12 @@ a vaga:
 | "Desejável" | Menos do que isso | Fica, com aviso |
 | "Experiência em Excel" | Qualquer uma | Fica: é comum demais em vaga de entrada |
 
+**Cargo que costuma pedir experiência** (regra `impliedLevelFit` no mesmo arquivo): "Engenheiro de Dados",
+"Cientista de Dados", arquiteto, DevOps e ML sem nível no título perdem 10 pontos, com aviso, quando a
+descrição não diz que a vaga é júnior, de entrada ou para recém-formados. Se a descrição pede pleno ou
+"profissional sênior", perdem 20. Não vale para estágio e trainee, para quem procura pleno ou sênior no
+perfil, nem para quem já soma dois anos de experiência.
+
 Vaga de estágio não é filtrada por experiência. Frases sobre a empresa ("completamos 50 anos de
 experiência no setor") são ignoradas. Na amostra real, só 19 de 527 vagas dizem os anos com número,
 por isso as palavras também contam. Vaga CLT que não diz o nível nem cita experiência forte continua
