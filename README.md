@@ -561,7 +561,21 @@ está escrito com clareza. A leitura do PDF pode errar, e por isso o **Perfil de
 **Corrigir** na linha da formação. Sem currículo, ou sem a situação do curso, a formação não filtra
 nada. Sugestões antigas sem resposta que a formação descarta são apagadas na busca seguinte, se a
 vaga voltar nos resultados (a descrição não fica guardada, então não dá para reavaliar as outras).
-Ainda não é lido o semestre pedido ("a partir do 3º semestre").
+
+**Formatura e período no estágio** (regras em
+[src/features/job-search/internship.ts](src/features/job-search/internship.ts), conferidas contra 230
+estágios reais da Gupy): o currículo guarda também o **mês** da formatura ("previsão de conclusão:
+julho de 2027") e o **período atual** ("7º período"), e os dois podem ser corrigidos em **Corrigir**.
+
+| O estágio diz | O que acontece |
+| --- | --- |
+| "Previsão de formação de, no mínimo, 12 meses", "disponibilidade para estagiar por pelo menos 12 meses" | Sai da lista se a formatura vem antes; sem o mês e dependendo dele, fica com aviso |
+| "Desejável disponibilidade para estagiar por 2 anos" | Fica, com aviso |
+| "Conclusão a partir de 06/2028", "entre janeiro/2028 e janeiro/2029", "entre o 2º semestre de 2027 e o 1º semestre de 2029" | Sai da lista se o mês e o ano da formatura ficam fora (só com o ano, vale a regra da tabela acima) |
+| "A partir do 3º período", "do 4º ao 7º semestre" | Sai da lista se o período atual fica fora; sem o período, nada muda |
+
+Idade ("ter no mínimo 16 anos"), carga horária ("6 horas") e documentos ("certidão de conclusão")
+não contam. Vale só para estágio e para quem está cursando.
 
 **Experiência** (regras em [src/features/job-search/experience.ts](src/features/job-search/experience.ts)):
 o app soma os períodos da seção de experiência do currículo, sem contar duas vezes os que se

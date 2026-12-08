@@ -111,7 +111,11 @@ export function toJobProfileFormValues(row: JobProfileRow): JobProfileFormValues
 /** Converte a linha do banco (e o currículo, se houver) no formato usado pela busca. */
 export function toSearchProfile(
   row: JobProfileRow,
-  resume: Pick<Resume, "skills" | "languages" | "course" | "education_status" | "graduation_year" | "experience_months"> | null = null,
+  resume:
+    | (Pick<Resume, "skills" | "languages" | "course" | "education_status" | "graduation_year" | "experience_months"> &
+        // Mês e período ficam de fora de quem não precisa deles (os alertas do LinkedIn).
+        Partial<Pick<Resume, "graduation_month" | "current_period">>)
+    | null = null,
 ): SearchProfile {
   return {
     roles: row.roles,
@@ -132,6 +136,8 @@ export function toSearchProfile(
           course: resume.course,
           status: parseEducationStatus(resume.education_status),
           graduationYear: resume.graduation_year,
+          graduationMonth: resume.graduation_month ?? null,
+          currentPeriod: resume.current_period ?? null,
         }
       : null,
     resumeExperience: resume ? { months: resume.experience_months } : null,

@@ -165,6 +165,10 @@ type ResumeRow = {
   course: string | null;
   education_status: "cursando" | "concluido" | null;
   graduation_year: number | null;
+  /** Mês da formatura (1 a 12), quando se sabe. */
+  graduation_month: number | null;
+  /** Período ou semestre que a pessoa está cursando. */
+  current_period: number | null;
   /** Total de meses de experiência, ou null se o currículo não permitiu somar. */
   experience_months: number | null;
   city: string | null;

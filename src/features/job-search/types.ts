@@ -57,6 +57,10 @@ export type ResumeEducation = {
   course: string | null;
   status: EducationStatus | null;
   graduationYear: number | null;
+  /** Mês da formatura (1 a 12), quando se sabe. */
+  graduationMonth: number | null;
+  /** Período ou semestre que a pessoa está cursando. */
+  currentPeriod: number | null;
 };
 
 /** O perfil já no formato usado pela busca (vem da tabela job_profiles). */

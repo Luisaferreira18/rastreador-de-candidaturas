@@ -52,12 +52,21 @@ function listLabel(items: readonly string[]): string {
   return items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} e ${items[items.length - 1]}`;
 }
 
+const MONTH_NAMES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+function graduationLabel(resume: Resume): string | null {
+  if (!resume.graduation_year) return null;
+  return resume.graduation_month ? `${MONTH_NAMES[resume.graduation_month - 1]}/${resume.graduation_year}` : String(resume.graduation_year);
+}
+
 function educationLabel(resume: Resume): string | null {
   const course = resume.course ?? "Curso não identificado";
+  const graduation = graduationLabel(resume);
   if (resume.education_status === "cursando") {
-    return resume.graduation_year
-      ? `${course}, cursando (formatura prevista para ${resume.graduation_year})`
-      : `${course}, cursando`;
+    const period = resume.current_period ? `, ${resume.current_period}º período` : "";
+    return graduation
+      ? `${course}, cursando${period} (formatura prevista para ${graduation})`
+      : `${course}, cursando${period}`;
   }
   if (resume.education_status === "concluido") {
     return resume.graduation_year ? `${course}, concluído em ${resume.graduation_year}` : `${course}, concluído`;
@@ -66,6 +75,7 @@ function educationLabel(resume: Resume): string | null {
 }
 
 const NO_COURSE = "sem-curso";
+const NO_MONTH = "sem-mes";
 
 /** A leitura do PDF pode errar, e a busca depende dela: a pessoa corrige aqui. */
 function EducationEditor({
@@ -81,6 +91,8 @@ function EducationEditor({
   const [course, setCourse] = useState(resume.course ?? NO_COURSE);
   const [status, setStatus] = useState(resume.education_status ?? "");
   const [year, setYear] = useState(resume.graduation_year?.toString() ?? "");
+  const [month, setMonth] = useState(resume.graduation_month?.toString() ?? NO_MONTH);
+  const [period, setPeriod] = useState(resume.current_period?.toString() ?? "");
   const [months, setMonths] = useState(resume.experience_months?.toString() ?? "");
   const [saving, startSave] = useTransition();
 
@@ -94,6 +106,8 @@ function EducationEditor({
         course: course === NO_COURSE ? null : course,
         status: status as EducationStatus,
         graduationYear: year.trim() ? Number(year) : null,
+        graduationMonth: month === NO_MONTH ? null : Number(month),
+        currentPeriod: period.trim() ? Number(period) : null,
         experienceMonths: months.trim() ? Number(months) : null,
       });
       if (!result.ok) {
@@ -146,6 +160,35 @@ function EducationEditor({
             onChange={(event) => setYear(event.target.value.replace(/\D/g, ""))}
           />
         </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor={`${uid}-month`}>Mês de formatura</Label>
+          <Select value={month} onValueChange={setMonth}>
+            <SelectTrigger id={`${uid}-month`} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="max-h-72">
+              <SelectItem value={NO_MONTH}>Não sei</SelectItem>
+              {MONTH_NAMES.map((name, index) => (
+                <SelectItem key={name} value={String(index + 1)}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {status === "cursando" && (
+          <div className="grid gap-1.5">
+            <Label htmlFor={`${uid}-period`}>Período atual</Label>
+            <Input
+              id={`${uid}-period`}
+              inputMode="numeric"
+              maxLength={2}
+              placeholder="Ex.: 5"
+              value={period}
+              onChange={(event) => setPeriod(event.target.value.replace(/\D/g, ""))}
+            />
+          </div>
+        )}
         <div className="grid gap-1.5 sm:col-span-3">
           <Label htmlFor={`${uid}-months`}>Experiência profissional, em meses (estágios contam)</Label>
           <Input
@@ -158,6 +201,9 @@ function EducationEditor({
           />
         </div>
       </div>
+      <p className="text-xs text-muted-foreground">
+        O mês e o período ajudam com estágios que pedem tempo mínimo até a formatura ou um período mínimo.
+      </p>
       <div className="flex gap-2">
         <Button type="button" size="sm" onClick={save} disabled={saving}>
           {saving && <Loader2 className="animate-spin" />}

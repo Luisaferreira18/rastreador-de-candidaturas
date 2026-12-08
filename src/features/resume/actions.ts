@@ -16,7 +16,7 @@ export async function updateResumeEducation(values: EducationFormValues): Promis
 
   const parsed = educationFormSchema.safeParse(values);
   if (!parsed.success) return failure(parsed.error.issues[0]?.message ?? "Revise a formação.");
-  const { course, status, graduationYear, experienceMonths } = parsed.data;
+  const { course, status, graduationYear, graduationMonth, currentPeriod, experienceMonths } = parsed.data;
 
   const supabase = await createClient();
   const current = await supabase.from("resumes").select("skills").eq("user_id", user.id).maybeSingle();
@@ -29,6 +29,9 @@ export async function updateResumeEducation(values: EducationFormValues): Promis
       course,
       education_status: status,
       graduation_year: graduationYear,
+      // Mês sem ano não diz nada; período só vale para quem está cursando.
+      graduation_month: graduationYear === null ? null : graduationMonth,
+      current_period: status === "cursando" ? currentPeriod : null,
       experience_months: experienceMonths,
       suggested_roles: suggestedRoles(course, current.data.skills, status),
       suggested_job_types: suggestedJobTypes(status, graduationYear, Number(todayISO().slice(0, 4))),
