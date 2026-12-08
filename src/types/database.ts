@@ -371,6 +371,9 @@ export type Database = {
           whatsapp_link_code_hash: string | null;
           whatsapp_link_expires_at: string | null;
           inbox_last_contact_at: string | null;
+          inbox_last_error: string | null;
+          inbox_last_error_at: string | null;
+          inbox_script_version: number | null;
         };
         Insert: {
           user_id?: string;
@@ -577,6 +580,10 @@ export type Database = {
       };
       inbox_touch: {
         Args: { p_token: string };
+        Returns: undefined;
+      };
+      inbox_heartbeat: {
+        Args: { p_token: string; p_error: string | null; p_version: number | null };
         Returns: undefined;
       };
       job_alert_context: {

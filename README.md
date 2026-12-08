@@ -401,6 +401,15 @@ gera um script com o seu token pessoal; você cola em [script.google.com](https:
 roda a função `configurar` uma vez e autoriza. O script precisa do endereço publicado (Vercel),
 porque o Google não alcança o `localhost` do seu computador.
 
+**O script por dentro** ([src/features/inbox/apps-script.ts](src/features/inbox/apps-script.ts)): a cada
+rodada ele pergunta ao app o que procurar (`/api/inbox/busca`), então novos remetentes entram sem colar o script
+de novo. A busca cobre as plataformas brasileiras (Gupy, Kenoby, Sólides, InHire, Pandapé, DigAI...) e os sistemas
+de recrutamento internacionais usados aqui (Oracle Recruiting, Taleo, SuccessFactors, Workday, Eightfold, iCIMS,
+Greenhouse, Lever, fcinterview...). Ele lê até 500 conversas por rodada, de 50 em 50, e guarda os 400 últimos ids
+enviados (cada propriedade do Apps Script aceita até 9 KB). No fim de cada rodada avisa o app
+(`/api/inbox/heartbeat`) se deu certo ou qual foi o erro: **Conexões** e a **Caixa de entrada** mostram quando o
+script parou (mais de uma hora sem rodar) ou deu erro, e quando há uma versão nova para colar.
+
 **Custo zero para todo mundo:** cada pessoa conecta o próprio e-mail, e o script roda na conta
 Google dela. Não há serviço pago no caminho. Um botão "Conectar com Google" de um clique exigiria
 que o Google auditasse o app (processo pago) para ler o Gmail de outras pessoas. O script evita isso.

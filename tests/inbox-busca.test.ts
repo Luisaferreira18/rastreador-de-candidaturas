@@ -45,9 +45,9 @@ describe("script do Google", () => {
   const script = buildAppsScript({ site: "https://exemplo.app", token: "rdc_teste" });
 
   it("pergunta a busca ao app em cada rodada e usa a própria se o app não responder", () => {
-    expect(script).toContain('CONFIG.site + "/api/inbox/busca"');
+    expect(script).toContain('CONFIG.site + "/api/inbox/busca?v="');
     expect(script).toContain("const busca = buscaAtual();");
-    expect(script).toContain("GmailApp.search(busca +");
+    expect(script).toContain("buscarConversas(busca +");
     expect(script).toContain("|| BUSCA");
   });
 
