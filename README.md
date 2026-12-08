@@ -400,6 +400,11 @@ sugestão com uma prévia ("Nuvem Pay → Entrevista técnica · próximo passo 
 com um clique. A etapa **nunca anda para trás** (um e-mail atrasado não tira a vaga da entrevista)
 e vagas já encerradas não mudam.
 
+**Ignorar em lote:** quando há mais de uma sugestão do mesmo remetente ou do mesmo tipo, o botão **Ignorar**
+vira um menu: "só esta", "as 4 de sugestaovagas@catho.com.br" ou "as 6 do tipo Outro". Endereços que a
+plataforma usa para todas as empresas (`noreply@gupy.io`) contam junto com o nome, para não ignorar a Gupy
+inteira de uma vez.
+
 **Conectar o Gmail:** na Caixa de entrada, clique em **Conectar e-mail** e siga os passos. O app
 gera um script com o seu token pessoal; você cola em [script.google.com](https://script.google.com),
 roda a função `configurar` uma vez e autoriza. O script precisa do endereço publicado (Vercel),

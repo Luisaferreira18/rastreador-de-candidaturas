@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AutoApplyToggle } from "@/features/inbox/components/auto-apply-toggle";
 import { PasteMessageDialog } from "@/features/inbox/components/paste-message-dialog";
 import { SuggestionCard } from "@/features/inbox/components/suggestion-card";
+import { similarCounts } from "@/features/inbox/batch";
 import { getInboxData } from "@/features/inbox/queries";
 import { scriptHealth } from "@/features/inbox/script-health";
 import { formatDateTime } from "@/lib/format";
@@ -122,7 +123,7 @@ async function InboxContent() {
         ) : (
           <div className="space-y-3">
             {pending.map((item) => (
-              <SuggestionCard key={item.id} item={item} applications={applications} />
+              <SuggestionCard key={item.id} item={item} applications={applications} similar={similarCounts(item, pending)} />
             ))}
           </div>
         )}
