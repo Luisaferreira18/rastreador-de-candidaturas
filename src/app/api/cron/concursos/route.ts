@@ -58,7 +58,13 @@ export async function GET(request: NextRequest) {
       const claimed = await claimConcursoSearch(admin, userId, AUTO_INTERVAL_MS);
       if (!claimed) continue;
       const coverage = refreshed.coverage.filter((item) => claimed.cities.includes(item.place));
-      const stats = await scoreForUser(admin, userId, claimed, { errors: refreshed.errors, coverage, catalogUpdated: true });
+      // O status do Querido Diário fala das cidades de todos; o da pessoa fica com a cobertura dela.
+      const stats = await scoreForUser(admin, userId, claimed, {
+        errors: refreshed.errors,
+        coverage,
+        sources: refreshed.sources,
+        catalogUpdated: true,
+      });
       searched++;
       added += stats.added;
     } catch (searchError) {
@@ -67,5 +73,5 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, catalog: refreshed.added, errors: refreshed.errors, searched, added, failed });
+  return NextResponse.json({ ok: true, catalog: refreshed.added, errors: refreshed.errors, sources: refreshed.sources, searched, added, failed });
 }

@@ -681,8 +681,15 @@ sempre.
 | Fonte | Como o app lê | Cadastro |
 | --- | --- | --- |
 | **Diário Oficial da União, Seção 3** pelo [INLABS](https://inlabs.in.gov.br) | Baixa o ZIP de XML do dia e separa as matérias do tipo "Edital" que abrem concurso (extratos, homologações e retificações ficam de fora) | **Precisa de conta**, gratuita e pessoal: crie em inlabs.in.gov.br e preencha `INLABS_EMAIL` e `INLABS_PASSWORD` (veja o [.env.example](.env.example)) |
-| **DOU pela página de Dados Abertos** da Imprensa Nacional | O mesmo XML, num ZIP por mês (cerca de 60 MB), atualizado todo dia | Nenhum. É a reserva automática quando o INLABS não está configurado ou está fora do ar |
-| **[Querido Diário](https://queridodiario.ok.org.br)** (Open Knowledge Brasil) | API pública com os diários oficiais das prefeituras. O app busca "concurso público" e "edital" nas cidades dos perfis e aceita só trechos de edital de abertura (nomeações e licitações ficam de fora) | Nenhum |
+| **DOU pela página de Dados Abertos** da Imprensa Nacional | O mesmo XML, num ZIP por mês (cerca de 60 MB), atualizado todo dia | Nenhum. É a reserva automática quando o INLABS não está configurado ou está fora do ar. **Desde a mudança do portal para gov.br/imprensanacional (dez/2026), a página responde 404**: sem o INLABS, o DOU fica sem leitura |
+| **[Querido Diário](https://queridodiario.ok.org.br)** (Open Knowledge Brasil) | API pública com os diários oficiais das prefeituras (`api.queridodiario.org.br`). O app busca "concurso público" e "edital" nas cidades dos perfis e aceita só trechos de edital de abertura (nomeações e licitações ficam de fora) | Nenhum. O `robots.txt` libera busca (`search=yes`) |
+
+**Quando uma fonte falha** ([src/features/concursos/search/http.ts](src/features/concursos/search/http.ts)): cada
+download tenta até 3 vezes (espera 1 s, depois 3 s) quando a fonte não responde a tempo ou devolve um erro
+passageiro (429, 5xx e os 520 a 524 do Cloudflare, comuns no Querido Diário); 404 não tenta de novo. Dia sem
+edição do DOU (fim de semana, feriado, ou a de hoje ainda não saiu) não é erro: a próxima busca recomeça do
+último dia lido, inclusive. **Concursos sugeridos** mostra a situação de cada fonte na última busca (lida, sem
+novidade ou fora do ar) e o que fazer.
 
 **Cobertura do Querido Diário em Minas Gerais** (conferida em 27/10/2026): 55 cidades aparecem na
 lista, mas só 20 têm diários. Estão em dia Betim, Campo Belo, Candeias, Carmo da Cachoeira, Carmo do

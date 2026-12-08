@@ -58,8 +58,26 @@ export type CityCoverage = {
   lastDate: string | null;
 };
 
+/** Como foi cada fonte na última atualização do catálogo. */
+export type SourceStatus = {
+  source: "dou" | "querido_diario";
+  /** ok: lida; sem-novidade: nada publicado nos dias lidos; fora-do-ar: falhou; nao-lida: nada a ler. */
+  status: "ok" | "sem-novidade" | "fora-do-ar" | "nao-lida";
+  /** "3 editais de abertura (INLABS)", "a página de Dados Abertos está fora do ar (404)". */
+  detail: string;
+  /** O que fazer, quando há algo a fazer. */
+  hint: string | null;
+};
+
+export const SOURCE_NAMES: Record<SourceStatus["source"], string> = {
+  dou: "Diário Oficial da União",
+  querido_diario: "Querido Diário (cidades)",
+};
+
 /** Resumo de uma busca, guardado no perfil e mostrado na tela. */
 export type ConcursoSearchStats = {
+  /** Situação de cada fonte (buscas antigas não têm). */
+  sources?: SourceStatus[];
   /** Editais olhados no catálogo. */
   analyzed: number;
   matched: number;

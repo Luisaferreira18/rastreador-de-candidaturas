@@ -22,8 +22,11 @@ import type { Fetcher } from "./http";
 import { SourceError } from "./http";
 import type { CatalogNotice, CityCoverage } from "./types";
 
-/** O endereço "api.queridodiario..." está com o certificado quebrado; este responde. */
-export const QD_API = "https://queridodiario.ok.org.br/api";
+/**
+ * Endereço da API (dez/2026). O antigo, "queridodiario.ok.org.br/api", agora só
+ * redireciona para este, e o redirecionamento às vezes não volta: vale ir direto.
+ */
+export const QD_API = "https://api.queridodiario.org.br";
 /** Diário sem nada novo há mais que isso: a cidade está "parada" no Querido Diário. */
 const STALE_DAYS = 21;
 

@@ -56,6 +56,7 @@ export async function POST(request: Request) {
     const stats = await scoreForUser(supabase, user.id, claimed, {
       errors: refreshed?.errors ?? [],
       coverage: refreshed?.coverage ?? [],
+      sources: refreshed?.sources ?? [],
       catalogUpdated: refreshed !== null,
     });
     revalidateApp();
