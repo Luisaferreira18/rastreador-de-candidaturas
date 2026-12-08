@@ -188,6 +188,10 @@ export function isNoiseMessage(sender: Sender, subject: string): boolean {
   return PRIVACY_NOTICE.test(value) && !STAGE_IN_SUBJECT.test(value);
 }
 
+/** A entrevista é com o RH: aí a "técnica" citada no texto é etapa futura. */
+const RH_INTERVIEW =
+  /entrevista (?:com (?:o |a |nosso |nossa )?)?(?:rh|recrutador|recrutadora|recursos humanos|people|time de pessoas|gente e gestao)|(?:conversa|bate[- ]papo) com (?:o |a )?(?:rh|recrutador|recrutadora)/;
+
 const PROCESS_WORDS =
   /processo seletivo|candidatura|recrutamento|recrutador|recrutadora|processo de selecao|inscricao|vaga de|sua vaga|etapa/;
 
@@ -251,7 +255,10 @@ export function classify(
       if (index !== -1 && (!winner || index < winner.index)) winner = { kind: rule.kind, index };
     }
     // "Marcar uma entrevista com o gestor": a entrevista técnica é mais específica que a genérica.
-    if (winner?.kind === "entrevista_rh" && firstIndex(scope, MIDDLE_RULES[0].strong) !== -1) {
+    // Vale também quando o assunto diz só "Convite para entrevista" e o texto diz "entrevista
+    // técnica por vídeo", desde que o texto não fale de conversa com o RH.
+    const technicalInText = firstIndex(all, MIDDLE_RULES[0].strong) !== -1 && !RH_INTERVIEW.test(all);
+    if (winner?.kind === "entrevista_rh" && (firstIndex(scope, MIDDLE_RULES[0].strong) !== -1 || technicalInText)) {
       winner = { kind: "entrevista_tecnica", index: winner.index };
     }
     if (winner) return { kind: winner.kind, confidence: "media", relevant: true };

@@ -14,11 +14,14 @@ import { STAGES, getStage, type StageKey } from "@/lib/stages";
 import { cn } from "@/lib/utils";
 import type { Tables } from "@/types/database";
 import { applyInboxItem, ignoreInboxItem } from "../actions";
-import { matchApplication, planInboxItem, type PlanApplication } from "../plan";
+import { parseSender } from "../parser";
+import { findApplication, planInboxItem, type PlanApplication } from "../plan";
 import { KIND_INFO } from "../types";
 
 const KEEP = "manter";
 const NEW = "nova";
+/** Nenhuma escolhida ainda. */
+const CHOOSE = "";
 
 /** Uma sugestão da caixa de entrada: confira, ajuste se precisar e aplique. */
 export function SuggestionCard({
@@ -30,10 +33,13 @@ export function SuggestionCard({
 }) {
   const uid = useId();
   const matched = useMemo(
-    () => matchApplication(item.company, item.role_title, applications),
-    [item.company, item.role_title, applications],
+    () => findApplication(item.company, item.role_title, applications, parseSender(item.sender).domain),
+    [item.company, item.role_title, item.sender, applications],
   );
-  const [applicationId, setApplicationId] = useState<string>(matched?.id ?? NEW);
+  // Na dúvida entre candidaturas da mesma empresa, o campo começa vazio: a pessoa escolhe.
+  const [applicationId, setApplicationId] = useState<string>(
+    matched.application?.id ?? (matched.ambiguous ? CHOOSE : NEW),
+  );
   const [stage, setStage] = useState<string>(item.suggested_stage ?? KEEP);
   const [company, setCompany] = useState(item.company ?? "");
   const [roleTitle, setRoleTitle] = useState(item.role_title ?? "");
@@ -43,7 +49,7 @@ export function SuggestionCard({
   const [pending, startTransition] = useTransition();
 
   const overrides = {
-    applicationId,
+    applicationId: applicationId === CHOOSE ? undefined : applicationId,
     stage: stage === KEEP ? null : (stage as StageKey),
     company: company.trim() || undefined,
     roleTitle: roleTitle.trim() || undefined,
@@ -129,7 +135,7 @@ export function SuggestionCard({
               size="sm"
               className="w-full min-w-0 overflow-hidden [&_[data-slot=select-value]]:min-w-0 [&_[data-slot=select-value]]:truncate"
             >
-              <SelectValue />
+              <SelectValue placeholder="Escolha a candidatura" />
             </SelectTrigger>
             <SelectContent position="popper" className="max-h-72">
               <SelectItem value={NEW}>+ Nova candidatura</SelectItem>

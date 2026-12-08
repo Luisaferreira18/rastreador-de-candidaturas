@@ -379,7 +379,14 @@ lugares, e todos viram sugestões na **Caixa de entrada**:
   candidatura sua: convites e conexões, "você está procurando um novo emprego?", "X contratou alguém perto de
   você", lembrete de vaga salva, aviso de mensagem nova (messaging-digest) e resumos de tendências. Avisos de
   privacidade e de LGPD dos sistemas de recrutamento ("[CI&T] - Personal Data Privacy") também ficam de fora;
-- uma etapa no assunto ("Vamos marcar uma entrevista?") vale mais que "vi que você se candidatou" no texto;
+- uma etapa no assunto ("Vamos marcar uma entrevista?") vale mais que "vi que você se candidatou" no texto, e
+  "Convite para entrevista" com "entrevista técnica por vídeo" no texto é entrevista técnica (a não ser que o
+  texto fale de conversa com o RH);
+- a candidatura certa é achada pela empresa (o nome ou o domínio do remetente, como
+  `convites@fcinterview.fcamara.com.br` → FCamara) e pelo cargo, comparado por palavras e por partes
+  ("Desenvolvedor Python / Analista de dados" bate com "Analista de Dados", não com "Engenheiro de dados"). Se a
+  empresa tem candidaturas mas nenhuma com o cargo da mensagem, o app pergunta em vez de chutar: o campo
+  **Candidatura** fica vazio até você escolher;
 - nome de pessoa nunca vira empresa: quando o e-mail vem de alguém ("Fulana via LinkedIn") e não diz a
   empresa, a sugestão espera você escolher a candidatura, mesmo com a aplicação automática ligada.
 
