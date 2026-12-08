@@ -29,15 +29,33 @@ export function detectOtherType(text: string): string | null {
 
 export type Seniority = "junior" | "pleno" | "senior" | "lideranca" | null;
 
-/** Nível pelo título ("Analista Sênior", "Engineer III", "Coordenador"). */
+const ROLE_WORD =
+  "(?:developer|desenvolvedor[a]?|engineer|engenheir[oa]|analyst|analista|programador[a]?|consultant|consultor[a]?|architect|arquitet[oa]|dev)";
+
+/**
+ * Cargos que pedem experiência mesmo sem o nível escrito: "Master" (nível da
+ * CI&T e de outras consultorias) junto de um cargo, arquiteto e consultor.
+ * Ficam de fora "Scrum Master", "Analista de Master Data" (a área), "Colégio
+ * Master" e "Master Matriz" (nomes de empresa) e "consultoria".
+ */
+const IMPLIED_SENIOR = [
+  new RegExp(`(?<!\\b(?:de|em|of|in)\\s)\\bmaster (?:data |software |cloud |java |sap )?${ROLE_WORD}`),
+  new RegExp(`\\b${ROLE_WORD}\\b[^|–-]{0,30}(?<!\\b(?:de|em|of|in)\\s)\\bmaster\\b`),
+  /\barquitet[oa]s?\b|\barchitects?\b/,
+  /\bconsult(?:or|ora|ores|oras|ant|ants)\b/,
+];
+
+/** Nível pelo título ("Analista Sênior", "Engineer III", "Coordenador", "Arquiteto de Dados"). */
 export function detectSeniority(title: string): Seniority {
   const value = fold(title);
-  if (/\b(coordenador|coordenadora|coordinator|gerente|manager|head|diretor|diretora|director|vp|lider|lead|supervisor|supervisora|chief)\b/.test(value)) {
+  if (/\b(coordenador|coordenadora|coordinator|gerente|manager|head|diretor|diretora|director|vp|lider|lead|techlead|supervisor|supervisora|chief)\b/.test(value)) {
     return "lideranca";
   }
   if (/\b(senior|sr|especialista|specialist|staff|principal|expert)\b|\b(iii|iv)\b/.test(value)) return "senior";
   if (/\b(pleno|pl|mid)\b|\bii\b/.test(value)) return "pleno";
   if (/\b(junior|jr|entry)\b|\bi\b/.test(value)) return "junior";
+  // Só sem nível escrito: "Arquiteto de Soluções Júnior" é júnior.
+  if (IMPLIED_SENIOR.some((pattern) => pattern.test(value))) return "senior";
   return null;
 }
 
