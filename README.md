@@ -475,7 +475,9 @@ cargo é comparado sem acentos e com sinônimos em português e inglês ("Dados"
 nota baixa: outro tipo de vaga, nível pleno, sênior ou de liderança (quando o cargo do perfil não pede; sem o nível
 escrito, "Master" junto de um cargo, arquiteto e consultor contam como sênior),
 outra cidade em vaga presencial ou híbrida, vaga fora do Brasil, inscrições encerradas, banco de
-talentos, jovem aprendiz, títulos com palavras a evitar e formação ou experiência que o currículo não tem (veja
+talentos, jovem aprendiz, anúncios de teste (empresa "Teste", "vaga teste" no título ou nome de pessoa entre
+parênteses, em [src/features/job-search/test-postings.ts](src/features/job-search/test-postings.ts); nenhum dos
+923 títulos reais da amostra cai por engano), títulos com palavras a evitar e formação ou experiência que o currículo não tem (veja
 [Currículo](#currículo)). Remuneração abaixo do mínimo vira aviso e desconta pontos. Só entram vagas com nota a partir de 60, no máximo 30 novas por busca.
 
 **Bolsa, horário e benefícios** (regras em

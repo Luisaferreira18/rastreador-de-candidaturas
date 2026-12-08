@@ -18,6 +18,7 @@ import { detectSeniority, type Seniority } from "./classify";
 import { educationFit } from "./education";
 import { experienceFit, impliedLevelFit } from "./experience";
 import { internshipFit } from "./internship";
+import { testPostingReason } from "./test-postings";
 import { containsTerm, coreTerms, fold } from "./text";
 import type { JobMatch, ScrapedJob, SearchProfile } from "./types";
 
@@ -145,6 +146,8 @@ export function scoreJob(job: ScrapedJob, profile: SearchProfile, today: string)
   const avoided = profile.excludedWords.find((word) => containsTerm(foldedTitle, word));
   if (avoided) return excluded(`Título com "${avoided}"`);
   if (job.otherType) return excluded(job.otherType);
+  const testPosting = testPostingReason(job);
+  if (testPosting) return excluded(testPosting);
 
   // Cargo
   const role = roleMatch(title, profile.roles);
