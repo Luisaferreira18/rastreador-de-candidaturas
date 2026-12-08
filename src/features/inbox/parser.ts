@@ -352,6 +352,12 @@ function takeProperNoun(raw: string | undefined): string | undefined {
 }
 
 const COMPANY_PATTERNS: RegExp[] = [
+  // Gupy: cabeçalho "| | # Certsys ## 12847321 - Cargo |" e rodapé "Enviado por Certsys através da Gupy".
+  /\|\s*#\s*([^#|\n]{2,60}?)\s*##/,
+  /enviado por ([^\n]{2,60}?) (?:através|atraves) da gupy/i,
+  // Lever e Greenhouse: "Thank you for applying to CI&T", "your application to CI&T".
+  /(?:applying|application) to ([A-Z][^\n.!,]{1,60}?)(?:[.!,\n]| for |$)/,
+  /(?:interesse|interest) (?:na|no|in) ([A-ZÀ-Ý][^\n.!,]{1,50}?)(?:[.!,\n]|$)/,
   /candidatura (?:foi )?enviada para (?:a |o )?([^\n.!|]{2,60})/i,
   /application was sent to ([^\n.!|]{2,60})/i,
   /processo seletivo (?:da|do|de|na|no) ([A-ZÀ-Ý0-9][^\n.,!|;:()]{1,60})/,
@@ -406,8 +412,16 @@ export function extractCompany(subject: string, body: string, sender: Sender): s
 }
 
 const ROLE_PATTERNS: RegExp[] = [
+  // Gupy, no cabeçalho: "| | # Certsys ## 12847321 - ADMINISTRADOR DE DADOS |".
+  /#\s*[^#|\n]{2,60}?\s*##\s*(?:\d{4,}\s*-\s*)?([^|\n]{3,120}?)\s*\|/,
   // Gupy: "Nova mensagem referente à vaga Analista de Dados Jr - Remoto:".
   /referente (?:à|a) vaga (?:de )?([^\n:]{3,80}?):?\s*$/im,
+  // Lever e Greenhouse em inglês: "your application for the Data Analyst Jr position".
+  /application for (?:the )?(?:position of |role of )?([^\n.!,]{3,80}?)(?: position| role| at |[.!,\n]|$)/i,
+  // Oracle e outros: "se candidatar à vaga Analista de Sistemas (ID 25000123) no Banco".
+  /candidatar (?:à|a|para a) vaga (?:de )?([^\n.!|;:()]{3,80}?)(?= \(|\s+(?:na|no)\b|[.!|;:\n]|$)/i,
+  // Greenhouse em português: "candidatura para a posição de Estágio em Dados".
+  /(?:candidatura|inscrição|inscricao) para a (?:posição|posicao|vaga) de ([^\n.!|;:()]{3,80}?)(?= (?:na|no|e)\b|[.!|;:\n]|$)/i,
   /\bvaga (?:de |para )(?:a |o )?([^\n.!|;:()]{3,80}?)(?= (?:na|no|da empresa|em nossa|em nosso|foi|está|esta)\b|[.!|;:\n]|$)/i,
   /(?:candidatura|inscrição|inscricao|aplicação|aplicacao) (?:para|à|a|na) (?:vaga (?:de )?)?([^\n.!|;:()]{3,80}?)(?= (?:na|no|da empresa|foi|em nossa)\b|[.!|;:\n]|$)/i,
   /posição de ([^\n.!|;:()]{3,80}?)(?= (?:na|no)\b|[.!|;:\n]|$)/i,
@@ -419,7 +433,12 @@ export function extractRole(subject: string, body: string): string | null {
     const raw = pattern.exec(text)?.[1]?.trim();
     if (!raw) continue;
     const role = raw
+      // Destaque em texto puro: "*ADMINISTRADOR DE DADOS*".
+      .replace(/[*_]+/g, "")
+      .trim()
       .replace(/^(a|o)\s+/i, "")
+      // "candidatura para a Vaga X": "Vaga" não faz parte do cargo.
+      .replace(/^vaga\s+(?:de\s+)?/i, "")
       // Código da vaga: "12778250 - Cientista de Dados".
       .replace(/^\d{4,}\s*[-–|:]\s*/, "")
       .replace(/\s+e\s+(gostar|quer|inform|agradec|convid|pedimos|vamos|estamos|temos).*$/i, "")

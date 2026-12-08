@@ -391,7 +391,11 @@ lugares, e todos viram sugestões na **Caixa de entrada**:
   empresa, a sugestão espera você escolher a candidatura, mesmo com a aplicação automática ligada.
 
 **Automático ou com confirmação:** confirmações de inscrição e reprovações com frase clara são
-aplicadas sozinhas quando o app abre (dá para desligar na Caixa de entrada). O resto aparece como
+aplicadas sozinhas quando o app abre (dá para desligar na Caixa de entrada). Uma confirmação da Gupy, do Lever,
+do Greenhouse ou do Oracle Recruiting **cria a candidatura** em "Candidatura enviada", com a data do e-mail,
+quando não há uma parecida; se a vaga já estava em "Quero me candidatar", ela anda para enviada com essa data. A
+empresa e o cargo vêm do cabeçalho e do rodapé da Gupy ("Enviado por X através da Gupy") e das frases desses
+sistemas ("Thank you for applying to X", "your application for the Y position", "candidatar à vaga Y no X"). O resto aparece como
 sugestão com uma prévia ("Nuvem Pay → Entrevista técnica · próximo passo até 23/10") e é aplicado
 com um clique. A etapa **nunca anda para trás** (um e-mail atrasado não tira a vaga da entrevista)
 e vagas já encerradas não mudam.

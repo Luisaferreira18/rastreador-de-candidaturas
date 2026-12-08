@@ -247,7 +247,9 @@ export function planInboxItem(
           );
   const existing = found.application;
 
-  if (!existing && found.ambiguous) {
+  // Confirmação de inscrição com cargo diferente das candidaturas da empresa: é uma inscrição nova.
+  const newApplication = item.kind === "confirmacao" && Boolean(overrides.roleTitle ?? item.role_title);
+  if (!existing && found.ambiguous && !newApplication) {
     const name = found.ambiguous[0].company;
     const role = overrides.roleTitle ?? item.role_title;
     return {

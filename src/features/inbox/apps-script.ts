@@ -17,7 +17,7 @@ const SENDERS = [
   "infojobs", "catho", "99jobs", "ciee", "nube", "recrutei", "abler", "taqe", "empregare", "ciadetalentos",
   "quickin", "selecty", "trampos",
   // Sistemas internacionais usados por empresas no Brasil
-  "linkedin.com", "indeed.com", "greenhouse.io", "lever.co", "myworkday", "smartrecruiters", "teamtailor",
+  "linkedin.com", "indeed.com", "greenhouse.io", "greenhouse-mail.io", "lever.co", "myworkday", "smartrecruiters", "teamtailor",
   "oraclecloud.com", "taleo.net", "successfactors", "eightfold.ai", "icims.com", "jobvite.com", "bamboohr.com",
   "recruitee.com", "breezy.hr", "hirevue.com", "fcinterview",
 ];
