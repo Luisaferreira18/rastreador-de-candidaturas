@@ -74,7 +74,7 @@ test("caixa de entrada: escolher a candidatura, ignorar em lote e script parado"
 
   // O convite não sabe entre as duas da FCamara: o campo começa vazio e o Aplicar fica desligado.
   const invite = page.locator("[data-slot=card]").filter({ hasText: "Convite para entrevista" });
-  await expect(invite.getByText("Escolha a candidatura")).toBeVisible();
+  await expect(invite.getByText("Escolha a candidatura", { exact: true })).toBeVisible();
   await expect(invite.getByText(/Fcamara tem 2 candidaturas, mas nenhuma com o cargo/)).toBeVisible();
   await expect(invite.getByRole("button", { name: "Aplicar" })).toBeDisabled();
   await print(page, "caixa-escolher-candidatura");
