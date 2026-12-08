@@ -225,10 +225,12 @@ export function ResumeCard({
   resume: savedResume,
   isDemo,
   onApply,
+  openEducation = false,
 }: {
   resume: Resume | null;
   isDemo: boolean;
   onApply: (suggestion: ResumeSuggestion) => void;
+  openEducation?: boolean;
 }) {
   const router = useRouter();
   const uid = useId();
@@ -241,7 +243,7 @@ export function ResumeCard({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, startDelete] = useTransition();
   const [chosen, setChosen] = useState<Record<SuggestionKey, boolean>>({ roles: true, jobTypes: true, place: true });
-  const [editingEducation, setEditingEducation] = useState(false);
+  const [editingEducation, setEditingEducation] = useState(openEducation && !isDemo && savedResume !== null);
 
   const busy = uploading || deleting;
 
@@ -400,7 +402,7 @@ export function ResumeCard({
   const anyChosen = suggestions.some((item) => chosen[item.key]);
 
   return (
-    <section aria-labelledby={`${uid}-title`} className={cn("rounded-xl border bg-card", busy && "opacity-70")}>
+    <section id="curriculo" aria-labelledby={`${uid}-title`} className={cn("rounded-xl border bg-card", busy && "opacity-70")}>
       {fileInput}
       <div className="flex flex-wrap items-center gap-3 border-b p-4">
         <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">

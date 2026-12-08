@@ -1,4 +1,4 @@
-import { Radar, SlidersHorizontal } from "lucide-react";
+import { BriefcaseBusiness, Pencil, Radar, SlidersHorizontal } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -9,7 +9,9 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LeadsView } from "@/features/job-search/components/leads-view";
 import { SearchNowButton, SearchStatus } from "@/features/job-search/components/search-controls";
+import { requireUser } from "@/features/auth/session";
 import { getJobSearchData } from "@/features/job-search/queries";
+import { getResume } from "@/features/resume/queries";
 import { formatCurrency, todayISO } from "@/lib/format";
 import { jobTypeLabel, workModelLabel } from "@/lib/options";
 import type { Tables } from "@/types/database";
@@ -43,7 +45,7 @@ function profileSummary(profile: Tables<"job_profiles">): string {
 }
 
 async function LeadsContent() {
-  const { profile, stats, leads } = await getJobSearchData();
+  const [user, { profile, stats, leads }, resume] = await Promise.all([requireUser(), getJobSearchData(), getResume()]);
 
   if (!profile) {
     return (
@@ -78,6 +80,30 @@ async function LeadsContent() {
         </div>
         <SearchStatus stats={stats} autoSearch={profile.auto_search} />
       </Card>
+
+      {/* Sem o total, as vagas que pedem anos de experiência só ganham aviso: vale corrigir. */}
+      {resume && resume.experience_months === null && !user.isDemo && (
+        <div
+          role="note"
+          className="flex flex-col gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p className="flex gap-2.5">
+            <BriefcaseBusiness className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
+            <span>
+              <span className="font-medium">Não conseguimos somar a sua experiência do currículo.</span>{" "}
+              <span className="text-muted-foreground">
+                Sem ela, vagas que pedem anos de experiência aparecem só com aviso. Informe o total em meses (estágios
+                contam).
+              </span>
+            </span>
+          </p>
+          <Button size="sm" variant="outline" asChild className="shrink-0">
+            <Link href="/vagas/perfil?corrigir=formacao#curriculo">
+              <Pencil /> Corrigir
+            </Link>
+          </Button>
+        </div>
+      )}
 
       <LeadsView leads={leads} today={todayISO()} />
     </div>

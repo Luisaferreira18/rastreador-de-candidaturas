@@ -603,7 +603,8 @@ Vaga de estágio não é filtrada por experiência. Frases sobre a empresa ("com
 experiência no setor") são ignoradas. Na amostra real, só 19 de 527 vagas dizem os anos com número,
 por isso as palavras também contam. Vaga CLT que não diz o nível nem cita experiência forte continua
 aparecendo. Currículos enviados antes dessa leitura ficam sem o total até serem trocados ou
-corrigidos em **Corrigir**.
+corrigidos em **Corrigir**. Enquanto o total não existe, a página **Vagas sugeridas** mostra um aviso com
+um atalho que abre essa correção.
 
 **Privacidade:** nome, e-mail, telefone, endereço e documentos não são lidos nem guardados. O PDF
 fica no bucket privado e pode ser apagado a qualquer momento, junto com o que foi lido dele. PDF
