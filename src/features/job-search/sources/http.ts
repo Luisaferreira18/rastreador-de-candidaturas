@@ -33,6 +33,27 @@ export const fetchJson: FetchJson = async (url) => {
   }
 };
 
+/** Página baixada: o código HTTP, o endereço final (depois de redirecionar) e o texto. */
+export type FetchedPage = { status: number; url: string; text: string };
+export type FetchPage = (url: string) => Promise<FetchedPage>;
+
+/** Para conferir se uma vaga ainda está no ar. Erro de rede vira SourceError, 404 não. */
+export const fetchPage: FetchPage = async (url) => {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      headers: { "User-Agent": USER_AGENT },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      cache: "no-store",
+      redirect: "follow",
+    });
+  } catch (error) {
+    const timedOut = error instanceof DOMException && error.name === "TimeoutError";
+    throw new SourceError(timedOut ? "não respondeu a tempo" : "não foi possível conectar");
+  }
+  return { status: response.status, url: response.url || url, text: await response.text().catch(() => "") };
+};
+
 /** Roda `fn` em no máximo `limit` itens ao mesmo tempo, mantendo a ordem. */
 export async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const results = new Array<R>(items.length);

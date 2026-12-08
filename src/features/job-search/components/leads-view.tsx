@@ -1,13 +1,15 @@
 "use client";
 
-import { Archive, BriefcaseBusiness, Radar, Search, SearchX } from "lucide-react";
+import { Archive, BriefcaseBusiness, CalendarX2, Radar, Search, SearchX } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { verifyLeads } from "../actions";
 import type { JobLead } from "../lead";
 import { DEFAULT_LEAD_FILTERS, filterLeads, type LeadFilters } from "../lead-filters";
 import { LeadCard } from "./lead-card";
@@ -36,23 +38,39 @@ function Count({ value }: { value: number }) {
   return <span className="ml-1 rounded-full bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{value}</span>;
 }
 
-/** Abas Novas / Adicionadas / Descartadas, com busca e filtros que valem para as três. */
+/**
+ * Abas Novas / Adicionadas / Descartadas / Encerradas, com busca e filtros que
+ * valem para todas. Ao abrir, confere se alguma vaga nova fechou.
+ */
 export function LeadsView({
   leads,
   today,
 }: {
-  leads: { nova: JobLead[]; adicionada: JobLead[]; descartada: JobLead[] };
+  leads: { nova: JobLead[]; adicionada: JobLead[]; descartada: JobLead[]; encerrada: JobLead[] };
   today: string;
 }) {
+  const router = useRouter();
   const [filters, setFilters] = useState<LeadFilters>(DEFAULT_LEAD_FILTERS);
   const filtered = useMemo(
     () => ({
       nova: filterLeads(leads.nova, filters),
       adicionada: filterLeads(leads.adicionada, filters),
       descartada: filterLeads(leads.descartada, filters),
+      encerrada: filterLeads(leads.encerrada, filters),
     }),
     [leads, filters],
   );
+
+  useEffect(() => {
+    // A conferência só olha vagas não vistas hoje: abrir a página de novo não repete o trabalho.
+    let active = true;
+    void verifyLeads().then((result) => {
+      if (active && result.ok && result.data.closed > 0) router.refresh();
+    });
+    return () => {
+      active = false;
+    };
+  }, [router]);
   const isFiltering = filters.text.trim() !== "" || filters.minScore > 0 || filters.workModel !== "todos";
   const update = (patch: Partial<LeadFilters>) => setFilters((current) => ({ ...current, ...patch }));
 
@@ -82,6 +100,11 @@ export function LeadsView({
           <TabsTrigger value="descartada">
             Descartadas <Count value={filtered.descartada.length} />
           </TabsTrigger>
+          {leads.encerrada.length > 0 && (
+            <TabsTrigger value="encerrada">
+              Encerradas <Count value={filtered.encerrada.length} />
+            </TabsTrigger>
+          )}
         </TabsList>
 
         <div className="flex flex-wrap items-center gap-2" role="search" aria-label="Filtrar vagas">
@@ -167,6 +190,19 @@ export function LeadsView({
             description="Vagas descartadas ficam aqui e não voltam nas próximas buscas."
             compact
           />
+        )}
+      </TabsContent>
+
+      <TabsContent value="encerrada" className="space-y-3">
+        <p className="text-sm text-muted-foreground">
+          Vagas sugeridas que fecharam depois: o prazo passou ou a vaga saiu do ar. Elas não contam como novas.
+        </p>
+        {filtered.encerrada.length > 0 ? (
+          filtered.encerrada.map((lead) => <LeadCard key={lead.id} lead={lead} today={today} />)
+        ) : isFiltering && leads.encerrada.length > 0 ? (
+          noMatch
+        ) : (
+          <EmptyState icon={CalendarX2} title="Nenhuma vaga encerrada" description="Todas as vagas novas ainda estão abertas." compact />
         )}
       </TabsContent>
     </Tabs>

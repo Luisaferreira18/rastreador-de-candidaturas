@@ -4,6 +4,8 @@ import type { JobType, WorkModel } from "@/lib/options";
 /** De onde a vaga veio. */
 export type JobSource = "gupy" | "greenhouse" | "lever" | "linkedin";
 export type LeadStatus = "nova" | "adicionada" | "descartada";
+/** Por que uma vaga "nova" foi vista encerrada. */
+export type LeadClosedReason = "prazo" | "fonte";
 
 export const SOURCE_LABELS: Record<JobSource, string> = {
   gupy: "Gupy",

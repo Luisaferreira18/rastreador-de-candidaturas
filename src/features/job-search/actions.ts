@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/features/auth/session";
 import { failure, friendlyDbError, success, zodFieldErrors, type ActionResult } from "@/lib/action-result";
 import { revalidateApp } from "@/lib/revalidate";
 import { createClient } from "@/lib/supabase/server";
+import { PAGE_CHECK_LIMIT, checkLeadsForUser } from "./closing";
 import { leadToApplication } from "./lead";
 import { jobProfileFormSchema, toJobProfilePayload, type JobProfileFormValues } from "./profile";
 
@@ -111,4 +112,21 @@ export async function dismissLead(leadId: string): Promise<ActionResult> {
 /** Devolve uma vaga descartada para a lista de novas. */
 export async function restoreLead(leadId: string): Promise<ActionResult> {
   return setLeadStatus(leadId, "descartada", "nova");
+}
+
+/**
+ * Ao abrir a página de vagas: confere poucas vagas novas que não foram vistas
+ * hoje e devolve quantas fecharam, para a tela recarregar só se mudou algo.
+ */
+export async function verifyLeads(): Promise<ActionResult<{ closed: number }>> {
+  const user = await getCurrentUser();
+  if (!user) return failure(SESSION_EXPIRED);
+  const supabase = await createClient();
+  try {
+    const { closed } = await checkLeadsForUser(supabase, user.id, { limit: PAGE_CHECK_LIMIT });
+    if (closed > 0) revalidateApp();
+    return success({ closed });
+  } catch (error) {
+    return failure(friendlyDbError(error, "Não foi possível conferir as vagas."));
+  }
 }

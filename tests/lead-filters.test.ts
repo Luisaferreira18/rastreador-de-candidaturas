@@ -26,6 +26,9 @@ function lead(partial: Partial<JobLead> & { id: string }): JobLead {
     found_at: "2026-11-20T09:00:00Z",
     resolved_at: null,
     logo_url: null,
+    closed_at: null,
+    closed_reason: null,
+    checked_at: null,
     ...partial,
   };
 }

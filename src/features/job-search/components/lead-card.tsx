@@ -2,6 +2,7 @@
 
 import {
   AlertTriangle,
+  CalendarX2,
   CalendarClock,
   Check,
   ChevronRight,
@@ -24,7 +25,7 @@ import { Card } from "@/components/ui/card";
 import { diffDaysISO, formatCurrency, formatDate, formatRelativeDay, timestampToISODate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { addLeadToBoard, dismissLead, restoreLead } from "../actions";
-import { scoreTone, type JobLead } from "../lead";
+import { closedLabel, scoreTone, type JobLead } from "../lead";
 import { SOURCE_LABELS } from "../types";
 
 const TONE_CLASSES = {
@@ -215,6 +216,12 @@ export function LeadCard({ lead, today }: { lead: JobLead; today: string }) {
       </div>
 
       <div className="space-y-2 sm:pl-13">
+        {lead.closed_at && (
+          <p className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+            <CalendarX2 className="size-3.5 shrink-0" aria-hidden />
+            {closedLabel(lead.closed_reason)}
+          </p>
+        )}
         <LeadFacts lead={lead} today={today} />
 
         {lead.warnings.length > 0 && (
@@ -236,10 +243,13 @@ export function LeadCard({ lead, today }: { lead: JobLead; today: string }) {
                 <Button size="sm" variant="ghost" onClick={handleDismiss} disabled={pending}>
                   <X /> Descartar
                 </Button>
-                <Button size="sm" onClick={handleAdd} disabled={pending}>
-                  {pending ? <Loader2 className="animate-spin" /> : <Plus />}
-                  Adicionar ao quadro
-                </Button>
+                {/* Vaga encerrada não vai para o quadro: não dá mais para se candidatar. */}
+                {!lead.closed_at && (
+                  <Button size="sm" onClick={handleAdd} disabled={pending}>
+                    {pending ? <Loader2 className="animate-spin" /> : <Plus />}
+                    Adicionar ao quadro
+                  </Button>
+                )}
               </>
             )}
             {lead.status === "adicionada" && lead.application_id && (

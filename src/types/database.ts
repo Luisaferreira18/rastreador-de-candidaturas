@@ -6,7 +6,7 @@
 
 import type { StageKey } from "@/lib/stages";
 import type { InboxConfidence, InboxKind, InboxSource, InboxStatus } from "@/features/inbox/types";
-import type { JobSource, LeadStatus } from "@/features/job-search/types";
+import type { JobSource, LeadClosedReason, LeadStatus } from "@/features/job-search/types";
 import type { ConcursoStageKey } from "@/lib/concurso-stages";
 import type { DateKind, EducationLevel, Sphere, SubjectStatus } from "@/lib/concurso-options";
 import type { JobType, Platform, Priority, WorkModel } from "@/lib/options";
@@ -198,6 +198,9 @@ type JobLeadRow = {
   found_at: string;
   resolved_at: string | null;
   logo_url: string | null;
+  closed_at: string | null;
+  closed_reason: LeadClosedReason | null;
+  checked_at: string | null;
 };
 
 export type Database = {

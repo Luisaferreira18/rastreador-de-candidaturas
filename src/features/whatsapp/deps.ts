@@ -100,6 +100,7 @@ export function createAssistantDeps(config: WhatsAppConfig): AssistantDeps {
           .select("company, title, url, score")
           .eq("user_id", userId)
           .eq("status", "nova")
+          .is("closed_at", null)
           .order("score", { ascending: false })
           .order("found_at", { ascending: false })
           .limit(5),
@@ -107,7 +108,8 @@ export function createAssistantDeps(config: WhatsAppConfig): AssistantDeps {
           .from("job_leads")
           .select("id", { count: "exact", head: true })
           .eq("user_id", userId)
-          .eq("status", "nova"),
+          .eq("status", "nova")
+          .is("closed_at", null),
       ]);
       if (leads.error) throw leads.error;
       if (count.error) throw count.error;

@@ -655,6 +655,9 @@ describe("perfil e candidatura", () => {
       found_at: "2026-10-20T09:00:00Z",
       resolved_at: null,
       logo_url: "https://attachments.gupy.io/vertem.png",
+      closed_at: null,
+      closed_reason: null,
+      checked_at: null,
     } satisfies JobLead;
     expect(leadToApplication(lead, ["estagio"])).toMatchObject({
       company: "Vertem",

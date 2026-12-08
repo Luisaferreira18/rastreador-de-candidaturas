@@ -501,6 +501,21 @@ por e-mail** e no comando `vagas` do assistente do WhatsApp. **Adicionar ao quad
 candidatura em "Quero me candidatar" com empresa, cargo, link, local, modelo, tipo e a nota.
 **Descartar** tira a vaga da lista para sempre (com desfazer).
 
+**Vagas encerradas** (regras em [src/features/job-search/closing.ts](src/features/job-search/closing.ts)):
+uma vaga pode fechar depois de sugerida. No cron diário (até 60 vagas por pessoa) e ao abrir a página
+(até 15), o app confere as vagas novas que não foram vistas nas últimas 20 horas:
+
+| Fonte | Encerrada quando |
+| --- | --- |
+| Qualquer uma | A data limite de inscrição passou (sem baixar nada) |
+| Gupy | A página da vaga redireciona para a página inicial de carreiras da empresa, ou o status da vaga deixa de ser "published" |
+| Lever e Greenhouse | A API pública da vaga responde 404 |
+
+Na dúvida (rede fora, formato novo, alerta do LinkedIn), a vaga continua aberta. A encerrada não é
+apagada: sai de **Novas**, do número no menu, do resumo diário e do WhatsApp, e fica na aba
+**Encerradas**, com o motivo. Quando várias pessoas receberam a mesma vaga, o cron baixa a página uma
+vez só.
+
 ## Currículo
 
 No **Perfil de busca**, a pessoa envia o currículo em PDF (até 4 MB). O texto sai do PDF com a
