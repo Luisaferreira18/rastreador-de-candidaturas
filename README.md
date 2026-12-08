@@ -714,6 +714,19 @@ de fora, em vez de ganhar nota baixa: inscrições encerradas, esfera fora do pe
 acima da pessoa e outra cidade ou estado para quem não aceita mudar. Salário abaixo do mínimo vira
 aviso. Só entram editais com nota a partir de 55, no máximo 30 novos por busca.
 
+- **Local do concurso federal:** quando o edital não diz a cidade, o estado vem do nome do órgão
+  ("Universidade Federal de Goiás", "Instituto Federal Goiano", "IFSULDEMINAS", "Universidade Federal
+  Fluminense"). Assim, um técnico de laboratório de um instituto federal de GO ou SP sai da lista de quem é de
+  BH e não aceita mudar. No mesmo estado, sem a cidade, fica com aviso; órgão nacional (CGU, Receita) fica com
+  o aviso "confira a cidade de lotação".
+- **Nível técnico:** cargo que exige curso técnico na área ganha aviso e vale menos na escolaridade para quem
+  informou outra escolaridade.
+- **Área de TI:** "desenvolvimento", "suporte", "redes" e "infraestrutura" só contam com o complemento
+  ("desenvolvimento de sistemas", "suporte técnico"); sozinhos pegavam "Desenvolvimento Infantil".
+- **Cargo lido do edital:** frases do edital não viram cargo ("Professor de Apoio (AEE): atendimento concedido à
+  pessoa candidata que necessite acompanhamento..." fala do atendimento especial na prova). A mesma checagem vale
+  para os cargos já guardados no catálogo, que deixam de gerar sugestão.
+
 **Quando roda:**
 - **Todo dia cedo**, pelo Cron da Vercel (`/api/cron/concursos`, às 6h de Brasília): lê o DOU uma
   vez, consulta o Querido Diário nas cidades de todos os perfis, grava no catálogo e dá a nota para

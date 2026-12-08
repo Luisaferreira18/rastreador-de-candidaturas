@@ -455,14 +455,39 @@ export function findOrgan(text: string): string | null {
 const ROLE_WORDS =
   "analista|t[eé]cnic[oa]|auditor|auditora|professor|professora|assistente|auxiliar|agente|escritur[aá]rio|procurador|especialista|m[eé]dic[oa]|enfermeir[oa]|engenheir[oa]|advogad[oa]|oficial|inspetor|delegad[oa]|perito|perita|escriv[aã]o|investigador|pesquisador|fiscal|contador|psic[oó]log[oa]|assistente social|nutricionista|farmac[eê]utic[oa]|bibliotec[aá]ri[oa]|arquiteto|economista|administrador|motorista|operador|guarda|soldado|policial";
 
+/**
+ * Frase do edital, e não nome de cargo: "Professor de Apoio (AEE): atendimento
+ * concedido à pessoa candidata que necessite acompanhamento..." fala do
+ * atendimento especial na prova.
+ */
+const PROSE =
+  /\bque\b|\bcandidat|\bnecessit|\bconcedid|\batendimento\b|\bdeficien|\blactante|\bdever[aã]o?\b|\bser[aã]o?\b|\bpoder[aã]o?\b|\bconforme\b|\bnos termos\b|\binscri[cç]|\bprova\b|\bedital\b|\bmediante\b/;
+
+/** O texto parece nome de cargo? Vale também para os cargos já guardados no catálogo. */
+export function isPlausibleRole(role: string): boolean {
+  const folded = fold(role);
+  if (role.length < 4 || role.length > 160) return false;
+  if (PROSE.test(folded)) return false;
+  // Nome de cargo é curto, mesmo os longos da CGU ("Auditor Federal de Finanças e Controle (AFFC) -
+  // Especialidade: Tecnologia da Informação - Ciência de Dados" tem 10 palavras de 3 letras ou mais).
+  return (folded.match(/[a-z]{3,}/g) ?? []).length <= 12;
+}
+
 function cleanRole(raw: string): string | null {
-  const role = raw
+  let role = raw
     .replace(/\s*\|.*$/, "")
-    .replace(/[:;.,\s]+$/, "")
     .replace(/\s+/g, " ")
     .trim();
+  // "Técnico em Enfermagem: requisitos..." → o cargo é o que vem antes dos dois-pontos,
+  // quando depois vem uma frase (letra minúscula). "Analista: Área Judiciária" continua inteiro.
+  const colon = /^([^:]{4,120}):\s*(\S)/.exec(role);
+  if (colon && colon[2] === colon[2].toLowerCase() && colon[2] !== colon[2].toUpperCase()) {
+    if (PROSE.test(fold(role.slice(colon[0].length - 1)))) return null;
+    role = colon[1];
+  }
+  role = role.replace(/[:;.,\s]+$/, "").trim();
   const folded = fold(role);
-  if (role.length < 4 || role.length > 160) return null;
+  if (!isPlausibleRole(role)) return null;
   if (/ensino (superior|medio|fundamental)|completo|nivel (superior|medio)|^(analista|tecnico)s?$|todas as|valor da/.test(folded)) return null;
   return titleCase(role);
 }
