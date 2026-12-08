@@ -6,6 +6,7 @@
 
 import { timestampToISODate } from "@/lib/format";
 import type { Platform } from "@/lib/options";
+import { looksLikePersonName } from "@/lib/person-name";
 import { getStage, type StageKey } from "@/lib/stages";
 import { normalize } from "./parser";
 import type { InboxKind } from "./types";
@@ -63,7 +64,8 @@ export type InboxPlan =
       task: PlanTask;
       summary: string;
     }
-  | { action: "nada"; reason: string };
+  /** needsChoice: falta a pessoa dizer qual é a candidatura (a sugestão fica esperando). */
+  | { action: "nada"; reason: string; needsChoice?: boolean };
 
 const LEGAL_SUFFIXES = /\b(ltda|s\/?a|sa|me|eireli|epp|inc|corp|group|grupo|brasil|brazil)\b/g;
 
@@ -177,7 +179,17 @@ export function planInboxItem(
   }
 
   const company = (overrides.company ?? item.company)?.trim();
-  if (!company) return { action: "nada", reason: "Não deu para saber a empresa. Escolha a candidatura ou informe a empresa." };
+  if (!company) {
+    return { action: "nada", reason: "Não deu para saber a empresa. Escolha a candidatura ou informe a empresa.", needsChoice: true };
+  }
+  // "Renê Guimarães adicionada em Candidatura enviada": nome de pessoa só vira empresa se você digitar.
+  if (overrides.company === undefined && looksLikePersonName(company)) {
+    return {
+      action: "nada",
+      reason: `"${company}" parece nome de pessoa. Escolha a candidatura ou informe a empresa.`,
+      needsChoice: true,
+    };
+  }
 
   const stage = target ?? "enviada";
   const sent = (getStage(stage).funnelOrder ?? 0) >= 1 || stage === "reprovada";

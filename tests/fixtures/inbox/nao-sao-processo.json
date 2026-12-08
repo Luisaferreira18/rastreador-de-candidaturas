@@ -1,0 +1,61 @@
+{
+  "origem": "E-mails reconstruídos a partir dos casos reais relatados (remetente e assunto como chegaram, corpo resumido). Nomes de pessoas trocados por nomes fictícios.",
+  "ignorar": [
+    {
+      "caso": "LinkedIn perguntando se a pessoa procura emprego",
+      "from": "LinkedIn <jobs-noreply@linkedin.com>",
+      "subject": "Luísa, você está procurando um novo emprego?",
+      "body": "Conte para os recrutadores que você está aberta a novas oportunidades. Atualize suas preferências de vaga."
+    },
+    {
+      "caso": "LinkedIn avisando que alguém foi contratado perto da pessoa",
+      "from": "LinkedIn <jobs-noreply@linkedin.com>",
+      "subject": "A Stone contratou alguém na sua vizinhança",
+      "body": "Veja quem a Stone contratou recentemente em Belo Horizonte e confira as vagas abertas. Candidatura simplificada."
+    },
+    {
+      "caso": "Lembrete de vaga salva",
+      "from": "LinkedIn <jobs-noreply@linkedin.com>",
+      "subject": "Você salvou a vaga Analista de Dados Júnior: candidate-se antes que encerre",
+      "body": "A vaga que você salvou ainda está recebendo candidaturas. Candidate-se agora."
+    },
+    {
+      "caso": "Aviso de mensagem nova (messaging-digest)",
+      "from": "Carla Mendes via LinkedIn <messaging-digest-noreply@linkedin.com>",
+      "subject": "Carla Mendes enviou uma nova mensagem",
+      "body": "Oi! Vi que você se candidatou à vaga de Analista de Dados. Podemos conversar? Responder"
+    },
+    {
+      "caso": "Resumo de tendências",
+      "from": "LinkedIn <jobs-noreply@linkedin.com>",
+      "subject": "Tendências da semana: vagas em alta em tecnologia",
+      "body": "Veja as vagas em alta e as habilidades mais pedidas no seu setor. Processo seletivo, entrevista e mais dicas."
+    },
+    {
+      "caso": "Aviso de privacidade de um ATS",
+      "from": "CI&T <no-reply@hire.lever.co>",
+      "subject": "[CI&T] - Personal Data Privacy",
+      "body": "Thank you for applying to CI&T. As part of your application, we process your personal data according to the LGPD. You can request deletion at any time."
+    }
+  ],
+  "manter": [
+    {
+      "caso": "Confirmação de candidatura pelo LinkedIn",
+      "from": "LinkedIn <jobs-noreply@linkedin.com>",
+      "subject": "Luísa, sua candidatura foi enviada para Stone",
+      "body": "Sua candidatura foi enviada para Stone. Analista de Dados Júnior · Belo Horizonte, MG."
+    },
+    {
+      "caso": "Recrutadora escrevendo pelo LinkedIn (InMail), com nome de pessoa no remetente",
+      "from": "Carla Mendes via LinkedIn <messages-noreply@linkedin.com>",
+      "subject": "Vamos marcar uma entrevista?",
+      "body": "Oi, Luísa! Vi que você se candidatou à vaga e gostaria de agendar uma entrevista nesta semana."
+    },
+    {
+      "caso": "Convite de entrevista que cita a LGPD",
+      "from": "Recrutamento Nuvem Pay <rh@nuvempay.com.br>",
+      "subject": "Convite para entrevista e aviso de LGPD",
+      "body": "Gostaríamos de agendar uma entrevista técnica. Seus dados são tratados conforme a LGPD."
+    }
+  ]
+}

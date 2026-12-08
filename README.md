@@ -375,7 +375,13 @@ lugares, e todos viram sugestões na **Caixa de entrada**:
   proposta, aprovação e reprovação;
 - empresa, cargo, plataforma e prazos ("até 25/10", "dia 3 de novembro", "amanhã");
 - a **próxima** etapa, e não a que já passou ("seu case ficou ótimo, vamos marcar a entrevista");
-- alertas de "novas vagas para você" são descartados.
+- alertas de "novas vagas para você" são descartados, e também o que o LinkedIn manda e não fala de uma
+  candidatura sua: convites e conexões, "você está procurando um novo emprego?", "X contratou alguém perto de
+  você", lembrete de vaga salva, aviso de mensagem nova (messaging-digest) e resumos de tendências. Avisos de
+  privacidade e de LGPD dos sistemas de recrutamento ("[CI&T] - Personal Data Privacy") também ficam de fora;
+- uma etapa no assunto ("Vamos marcar uma entrevista?") vale mais que "vi que você se candidatou" no texto;
+- nome de pessoa nunca vira empresa: quando o e-mail vem de alguém ("Fulana via LinkedIn") e não diz a
+  empresa, a sugestão espera você escolher a candidatura, mesmo com a aplicação automática ligada.
 
 **Automático ou com confirmação:** confirmações de inscrição e reprovações com frase clara são
 aplicadas sozinhas quando o app abre (dá para desligar na Caixa de entrada). O resto aparece como

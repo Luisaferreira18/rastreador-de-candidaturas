@@ -195,6 +195,8 @@ export async function processInbox(): Promise<ActionResult<{ applied: { summary:
     const applied: { summary: string; applicationId: string }[] = [];
     for (const item of items) {
       const plan = planInboxItem(item, applications);
+      // Sem saber a candidatura, não chuta: a sugestão espera a escolha na tela.
+      if (plan.action === "nada" && plan.needsChoice) continue;
       if (plan.action === "nada") {
         // Nada a fazer (ex.: e-mail atrasado de etapa anterior): resolve sem mexer na vaga.
         await supabase

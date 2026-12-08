@@ -11,6 +11,7 @@
 
 import { addDaysISO, isValidISODate } from "@/lib/format";
 import type { Platform } from "@/lib/options";
+import { looksLikePersonName } from "@/lib/person-name";
 import { KIND_INFO, type IncomingMessage, type InboxConfidence, type InboxKind, type ParsedMessage } from "./types";
 
 /** Minúsculas, sem acentos e com espaços simples. */
@@ -142,7 +143,7 @@ const NOISE = [
  * de candidatura (jobs-noreply) continuam valendo.
  */
 const NOISE_SENDERS = [
-  /^(invitations|notifications-noreply|editors-noreply|groups-noreply|news|learning)@linkedin\.com$/,
+  /^(invitations|notifications-noreply|editors-noreply|groups-noreply|news|learning|messaging-digest-noreply)@linkedin\.com$/,
   /@(e|em|el|mail)\.linkedin\.com$/,
   /^(sugestaovagas|avisovagas|alertavagas|vagasdodia)@/,
   /^(newsletter|news|marketing|promocoes|ofertas)@/,
@@ -150,6 +151,41 @@ const NOISE_SENDERS = [
 
 export function isNoiseSender(sender: Sender): boolean {
   return sender.email !== null && NOISE_SENDERS.some((pattern) => pattern.test(sender.email!));
+}
+
+/**
+ * E-mails do LinkedIn que não falam de uma candidatura sua, mesmo vindo do
+ * remetente de vagas: "Você está procurando um novo emprego?", "X contratou
+ * alguém perto de você", lembrete de vaga salva, aviso de mensagem nova e
+ * resumos de tendências.
+ */
+const LINKEDIN_NOISE_SUBJECTS = [
+  /procurando (?:um )?novo emprego|aberto a novas oportunidades|open to (?:work|new opportunities)|looking for a new job/,
+  /\bcontratou\b|\besta contratando\b|\bestao contratando\b|\bhired\b|\bis hiring\b/,
+  /vagas? (?:que voce )?salvas?|voce salvou|saved jobs?|lembrete.{0,30}vaga|candidate-se (?:agora|antes)|ainda (?:esta|da tempo)/,
+  /nova mensagem|enviou (?:uma )?(?:nova )?mensagem|new message|sent you a message|mensagens? nao lidas?/,
+  /tendencias|em alta|trending|o que voce perdeu|resumo (?:da semana|semanal|do dia)|top \d+|noticias|newsletter|insights/,
+  /visualiz(?:ou|aram) (?:o )?seu perfil|apareceu em \d+ pesquisas|viewed your profile|search appearances/,
+];
+
+/**
+ * Avisos de privacidade e de LGPD dos sistemas de recrutamento ("[CI&T] -
+ * Personal Data Privacy"): chegam depois de uma candidatura, mas não mudam a
+ * etapa de nada.
+ */
+const PRIVACY_NOTICE =
+  /personal data|privacy (?:notice|policy|statement)|data (?:privacy|protection)|politica de privacidade|aviso de privacidade|privacidade de dados|protecao de dados|tratamento de dados|dados pessoais|\blgpd\b/;
+/** Mas um convite de entrevista que cita a LGPD no assunto não é só aviso. */
+const STAGE_IN_SUBJECT = /entrevista|interview|teste|desafio|dinamica|case|proposta|offer|aprovad|reprovad|resultado/;
+
+/** Mensagem que não é sobre uma candidatura, pelo remetente e pelo assunto. */
+export function isNoiseMessage(sender: Sender, subject: string): boolean {
+  if (isNoiseSender(sender)) return true;
+  const value = normalize(subject);
+  if (sender.domain && /(^|\.)linkedin\.com$/.test(sender.domain) && LINKEDIN_NOISE_SUBJECTS.some((pattern) => pattern.test(value))) {
+    return true;
+  }
+  return PRIVACY_NOTICE.test(value) && !STAGE_IN_SUBJECT.test(value);
 }
 
 const PROCESS_WORDS =
@@ -178,8 +214,11 @@ export function classify(
   const normalizedSubject = normalize(subject);
   const all = `${normalizedSubject}\n${normalize(bodyText)}`;
 
-  // 1. Frases inequívocas de desfecho ou de inscrição.
+  // 1. Frases inequívocas de desfecho ou de inscrição. Uma etapa no assunto ("Vamos marcar uma
+  // entrevista?") vence o "vi que você se candidatou" do texto, que só lembra a inscrição.
+  const stageInSubject = MIDDLE_RULES.some((rule) => firstIndex(normalizedSubject, rule.strong) !== -1);
   for (const rule of [REJECTION, APPROVAL, OFFER, CONFIRMATION]) {
+    if (rule === CONFIRMATION && stageInSubject && matches(CONFIRMATION, normalizedSubject) !== "strong") continue;
     if (matches(rule, all) === "strong") {
       const sure = rule.kind === "confirmacao" || rule.kind === "reprovacao";
       return { kind: rule.kind, confidence: sure ? "alta" : "media", relevant: true };
@@ -339,7 +378,9 @@ export function extractCompany(subject: string, body: string, sender: Sender): s
   // Nome do remetente: "Nuvem Pay via Gupy" ou "Recrutamento Nuvem Pay".
   const fromName = cleanCompany(sender.name);
   const platform = detectPlatform(sender);
-  if (fromName && (platform === "gupy" || platform === "linkedin" || platform === "outra" || platform === "site_empresa")) {
+  // "Renê Guimarães via LinkedIn": quem escreve é uma pessoa, não a empresa.
+  const personSender = looksLikePersonName(fromName) || /\bvia linkedin\b/i.test(sender.name ?? "");
+  if (fromName && !personSender && (platform === "gupy" || platform === "linkedin" || platform === "outra" || platform === "site_empresa")) {
     // Nome de pessoa (ex.: "Carla Souza") em e-mail da própria empresa: melhor usar o domínio.
     const teamName = /recrutamento|talentos|carreiras|careers|\brh\b|people|vagas|jobs|recursos humanos/i.test(
       sender.name ?? "",
@@ -482,13 +523,17 @@ export function parseMessage(message: IncomingMessage): ParsedMessage {
   const roleTitle = extractRole(subject, body);
   const company = extractCompany(subject, body, sender);
 
+  // "Candidatura para 123 - Cientista de Dados": o pedaço do assunto é o cargo, não a empresa.
+  // E nome de pessoa nunca é empresa.
+  const cleanedCompany =
+    company && ((roleTitle && normalize(company) === normalize(roleTitle)) || looksLikePersonName(company)) ? null : company;
+
   return {
-    relevant: relevant && !isNoiseSender(sender),
+    relevant: relevant && !isNoiseMessage(sender, subject),
     kind,
     stage: KIND_INFO[kind].stage,
     confidence,
-    // "Candidatura para 123 - Cientista de Dados": o pedaço do assunto é o cargo, não a empresa.
-    company: company && roleTitle && normalize(company) === normalize(roleTitle) ? null : company,
+    company: cleanedCompany,
     roleTitle,
     platform: detectPlatform(sender),
     taskTitle,
