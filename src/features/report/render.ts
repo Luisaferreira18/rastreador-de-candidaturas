@@ -7,7 +7,7 @@ import { agendaConcursoName, agendaLine, type AgendaItem } from "@/features/conc
 import { dateKindLabel } from "@/lib/concurso-options";
 import { formatDate, formatDateShort, formatPercent, formatRelativeDay } from "@/lib/format";
 import { getStage } from "@/lib/stages";
-import { describeChange, type DailyReport, type ReportConcursoLead, type ReportLead, type ReportTask } from "./build";
+import { describeChange, type DailyReport, type ReportConcursoLead, type ReportLead, type ReportPendencia, type ReportTask } from "./build";
 
 export function escapeHtml(text: string): string {
   return text
@@ -48,6 +48,30 @@ function taskRowsHtml(tasks: ReportTask[], today: string, color: string): string
     .join("");
 }
 
+function pendenciaRowsHtml(items: ReportPendencia[], today: string): string {
+  return items
+    .map((item) => {
+      const color = !item.dueDate || item.dueDate > today ? COLORS.text : item.dueDate < today ? COLORS.danger : COLORS.warn;
+      const when = item.dueDate
+        ? `${escapeHtml(capitalize(formatRelativeDay(item.dueDate, today)))}<br><span style="font-size:12px;color:${COLORS.muted}">${formatDate(item.dueDate)}</span>`
+        : `<span style="color:${COLORS.muted}">Sem prazo</span>`;
+      return `<tr>
+  <td style="padding:6px 0;border-bottom:1px solid ${COLORS.border}">
+    <div style="font-size:14px;color:${COLORS.text}">${escapeHtml(item.title)}</div>
+    <div style="font-size:12px;color:${COLORS.muted}">${escapeHtml(item.company)}</div>
+  </td>
+  <td style="padding:6px 0 6px 12px;border-bottom:1px solid ${COLORS.border};text-align:right;white-space:nowrap;font-size:13px;color:${color}">${when}</td>
+</tr>`;
+    })
+    .join("");
+}
+
+/** "• Anexar portfólio · Stone: amanhã, 10/12/2026" ou "...: sem prazo". Também no comando "prazos" do WhatsApp. */
+export function pendenciaLine(item: ReportPendencia, today: string): string {
+  const when = item.dueDate ? `${formatRelativeDay(item.dueDate, today)}, ${formatDate(item.dueDate)}` : "sem prazo";
+  return `• ${item.title} · ${item.company}: ${when}`;
+}
+
 function concursoRowsHtml(items: AgendaItem[], today: string): string {
   return items
     .map((item) => {
@@ -83,6 +107,15 @@ export function renderReportEmail(report: DailyReport, appUrl: string): { subjec
       taskRowsHtml(report.dueToday, t, COLORS.warn) +
       taskRowsHtml(report.dueSoon, t, COLORS.text);
     parts.push(section("Prazos", `<table role="presentation" width="100%" cellspacing="0" cellpadding="0">${rows}</table>`));
+  }
+
+  if (report.pendencias.length) {
+    parts.push(
+      section(
+        "Depende de você",
+        `<table role="presentation" width="100%" cellspacing="0" cellpadding="0">${pendenciaRowsHtml(report.pendencias, t)}</table>`,
+      ),
+    );
   }
 
   if (report.changes.length) {
@@ -217,6 +250,7 @@ export function renderReportText(report: DailyReport, appUrl: string, { bold = f
   if (report.overdue.length) lines.push("", b("Atrasados"), ...taskLines(report.overdue, t));
   if (report.dueToday.length) lines.push("", b("Hoje"), ...taskLines(report.dueToday, t));
   if (report.dueSoon.length) lines.push("", b("Próximos 7 dias"), ...taskLines(report.dueSoon, t));
+  if (report.pendencias.length) lines.push("", b("Depende de você"), ...report.pendencias.map((item) => pendenciaLine(item, t)));
   if (report.changes.length) lines.push("", b("O que mudou desde ontem"), ...report.changes.map((change) => `• ${describeChange(change)}`));
   if (report.pendingSuggestions > 0) {
     lines.push("", b("Caixa de entrada"), `• ${report.pendingSuggestions === 1 ? "1 sugestão para conferir" : `${report.pendingSuggestions} sugestões para conferir`}: ${appUrl}/caixa-de-entrada`);

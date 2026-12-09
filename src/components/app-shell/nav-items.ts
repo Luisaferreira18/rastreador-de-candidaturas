@@ -1,7 +1,7 @@
-import { Inbox, KanbanSquare, Landmark, LayoutDashboard, List, Radar, type LucideIcon } from "lucide-react";
+import { Inbox, KanbanSquare, Landmark, LayoutDashboard, List, MessageSquareText, Radar, type LucideIcon } from "lucide-react";
 
 export type NavItem = {
-  href: "/painel" | "/quadro" | "/lista" | "/caixa-de-entrada" | "/vagas" | "/concursos";
+  href: "/painel" | "/quadro" | "/lista" | "/caixa-de-entrada" | "/vagas" | "/concursos" | "/respostas";
   label: string;
   icon: LucideIcon;
   /** Segunda tecla do atalho "G + tecla". */
@@ -15,4 +15,5 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/caixa-de-entrada", label: "Caixa de entrada", icon: Inbox, shortcut: "C" },
   { href: "/vagas", label: "Vagas sugeridas", icon: Radar, shortcut: "V" },
   { href: "/concursos", label: "Concursos", icon: Landmark, shortcut: "O" },
+  { href: "/respostas", label: "Respostas prontas", icon: MessageSquareText, shortcut: "R" },
 ];

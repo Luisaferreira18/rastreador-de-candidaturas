@@ -10,7 +10,8 @@ import type { SearchStats } from "./types";
 export type JobSearchData = {
   profile: Tables<"job_profiles"> | null;
   stats: SearchStats | null;
-  leads: { nova: JobLead[]; adicionada: JobLead[]; descartada: JobLead[] };
+  /** "nova" são só as abertas; as que fecharam depois de sugeridas ficam em "encerrada". */
+  leads: { nova: JobLead[]; adicionada: JobLead[]; descartada: JobLead[]; encerrada: JobLead[] };
 };
 
 function loadError(error: unknown): Error {
@@ -28,20 +29,33 @@ export async function getJobSearchData(): Promise<JobSearchData> {
       : query.order("resolved_at", { ascending: false }).limit(limit);
   };
 
-  const [profile, nova, adicionada, descartada] = await Promise.all([
+  const [profile, nova, adicionada, descartada, encerrada] = await Promise.all([
     supabase.from("job_profiles").select("*").eq("user_id", user.id).maybeSingle(),
-    leadsWith("nova", 150),
+    leadsWith("nova", 150).is("closed_at", null),
     leadsWith("adicionada", 50),
     leadsWith("descartada", 50),
+    supabase
+      .from("job_leads")
+      .select("*")
+      .eq("user_id", user.id)
+      .eq("status", "nova")
+      .not("closed_at", "is", null)
+      .order("closed_at", { ascending: false })
+      .limit(50),
   ]);
-  for (const result of [profile, nova, adicionada, descartada]) {
+  for (const result of [profile, nova, adicionada, descartada, encerrada]) {
     if (result.error) throw loadError(result.error);
   }
 
   return {
     profile: profile.data,
     stats: parseStats(profile.data?.last_run_stats ?? null),
-    leads: { nova: nova.data ?? [], adicionada: adicionada.data ?? [], descartada: descartada.data ?? [] },
+    leads: {
+      nova: nova.data ?? [],
+      adicionada: adicionada.data ?? [],
+      descartada: descartada.data ?? [],
+      encerrada: encerrada.data ?? [],
+    },
   };
 }
 
@@ -53,7 +67,7 @@ export async function getJobProfile(): Promise<Tables<"job_profiles"> | null> {
   return data;
 }
 
-/** Quantas vagas novas esperam (para o número no menu). */
+/** Quantas vagas novas e ainda abertas esperam (para o número no menu). */
 export async function countNewLeads(): Promise<number> {
   const user = await requireUser();
   const supabase = await createClient();
@@ -61,7 +75,8 @@ export async function countNewLeads(): Promise<number> {
     .from("job_leads")
     .select("id", { count: "exact", head: true })
     .eq("user_id", user.id)
-    .eq("status", "nova");
+    .eq("status", "nova")
+    .is("closed_at", null);
   if (error) return 0;
   return count ?? 0;
 }

@@ -2,7 +2,16 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEMO_RESUME_FILE } from "@/features/demo/seed";
 import { fold } from "@/features/job-search/text";
-import { educationStatus, extractResume, findCity, findLanguages, findSkills, hasReadableText } from "@/features/resume/extract";
+import {
+  currentPeriod,
+  educationStatus,
+  extractResume,
+  findCity,
+  findLanguages,
+  findSkills,
+  graduationMonth,
+  hasReadableText,
+} from "@/features/resume/extract";
 import { PdfError, isPdf, readPdfText } from "@/features/resume/pdf";
 import { cleanFileName, parseLanguages, toResumeRow } from "@/features/resume/resume";
 import { createFakeSupabase } from "./support/fake-supabase";
@@ -30,6 +39,9 @@ describe("leitura do currículo", () => {
       course: "Sistemas de Informação",
       educationStatus: "cursando",
       graduationYear: 2027,
+      // "previsão de conclusão: dezembro de 2027"
+      graduationMonth: 12,
+      currentPeriod: null,
       experienceMonths: 22,
       city: "São Paulo",
       state: "SP",
@@ -93,6 +105,19 @@ describe("leitura do currículo", () => {
     expect(educationStatus(fold("Conclusão prevista para 2026"), YEAR)).toEqual({ status: "cursando", graduationYear: 2026 });
     expect(educationStatus(fold("2018 - 2022"), YEAR)).toEqual({ status: "concluido", graduationYear: 2022 });
     expect(educationStatus("", YEAR)).toEqual({ status: null, graduationYear: null });
+  });
+
+  it("mês da formatura e período atual, quando o currículo diz", () => {
+    expect(graduationMonth(fold("2023 - 07/2027"), 2027)).toBe(7);
+    expect(graduationMonth(fold("Previsão de conclusão: julho de 2027"), 2027)).toBe(7);
+    expect(graduationMonth(fold("Jul. 2027"), 2027)).toBe(7);
+    // O mês é o da formatura, não o do começo do curso.
+    expect(graduationMonth(fold("02/2023 - 12/2027"), 2027)).toBe(12);
+    expect(graduationMonth(fold("2023 - 2027"), 2027)).toBeNull();
+    expect(graduationMonth(fold("julho de 2027"), null)).toBeNull();
+    expect(currentPeriod(fold("Sistemas de Informação, cursando o 7º período"))).toBe(7);
+    expect(currentPeriod(fold("5° semestre"))).toBe(5);
+    expect(currentPeriod(fold("Previsão 2027"))).toBeNull();
   });
 
   it("a data do emprego atual não faz quem se formou parecer estudante", () => {

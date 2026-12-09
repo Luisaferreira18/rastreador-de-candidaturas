@@ -58,7 +58,7 @@ export async function runSearchForUser(
     supabase.from("applications").select("company, role_title, job_url").eq("user_id", userId),
     supabase
       .from("resumes")
-      .select("skills, languages, course, education_status, graduation_year, experience_months")
+      .select("skills, languages, course, education_status, graduation_year, graduation_month, current_period, experience_months")
       .eq("user_id", userId)
       .maybeSingle(),
   ]);

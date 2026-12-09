@@ -57,7 +57,7 @@ export async function loadSnapshotForUser(supabase: SupabaseClient<Database>, us
     supabase.from("stage_history").select("application_id, from_stage, to_stage, changed_at").eq("user_id", userId),
     supabase
       .from("tasks")
-      .select("application_id, concurso_id, title, due_date")
+      .select("application_id, concurso_id, title, due_date, kind")
       .eq("user_id", userId)
       .eq("done", false),
     supabase
@@ -70,6 +70,7 @@ export async function loadSnapshotForUser(supabase: SupabaseClient<Database>, us
       .select("company, title, url, score")
       .eq("user_id", userId)
       .eq("status", "nova")
+      .is("closed_at", null)
       .gte("found_at", since)
       .order("score", { ascending: false })
       .order("found_at", { ascending: false })
@@ -79,6 +80,7 @@ export async function loadSnapshotForUser(supabase: SupabaseClient<Database>, us
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
       .eq("status", "nova")
+      .is("closed_at", null)
       .gte("found_at", since),
     loadConcursoSnapshot(supabase, userId, since),
   ]);

@@ -159,19 +159,26 @@ export function inlabsZipUrl(date: string): string {
   return `${INLABS_URL}/index.php?p=${date}&dl=${date}-DO3.zip`;
 }
 
-async function fromInlabs(fetcher: Fetcher, dates: readonly string[], email: string, password: string): Promise<string[]> {
+async function fromInlabs(
+  fetcher: Fetcher,
+  dates: readonly string[],
+  email: string,
+  password: string,
+): Promise<{ xmls: string[]; missingDays: number }> {
   const cookie = await inlabsLogin(fetcher, email, password);
   const xmls: string[] = [];
+  let missingDays = 0;
   for (const date of dates) {
     try {
       const zip = await fetcher.bytes(inlabsZipUrl(date), { headers: { Cookie: cookie, ...INLABS_ORIGIN }, maxBytes: 40 * 1024 * 1024 });
       xmls.push(...unzipArticles(zip));
     } catch (error) {
-      // Dia sem edição (fim de semana, feriado): segue para o próximo.
+      // Dia sem edição (fim de semana, feriado, ou a de hoje ainda não saiu): segue para o próximo.
       if (!(error instanceof SourceError) || error.message !== "arquivo não encontrado") throw error;
+      missingDays++;
     }
   }
-  return xmls;
+  return { xmls, missingDays };
 }
 
 // ---------------------------------------------------------------------------
@@ -201,7 +208,16 @@ async function fromOpenData(fetcher: Fetcher, dates: readonly string[]): Promise
   const xmls: string[] = [];
   for (const yearMonth of months) {
     const [year, month] = yearMonth.split("-").map(Number);
-    const page = await fetcher.text(openDataPageUrl(year, month));
+    let page: string;
+    try {
+      page = await fetcher.text(openDataPageUrl(year, month));
+    } catch (error) {
+      // Desde a mudança do portal da Imprensa Nacional (dez/2026), a página responde 404.
+      if (error instanceof SourceError && error.message === "arquivo não encontrado") {
+        throw new SourceError("a página de Dados Abertos da Imprensa Nacional está fora do ar (404)");
+      }
+      throw error;
+    }
     const link = openDataZipLink(page, year, month);
     if (!link) continue; // O arquivo do mês ainda não saiu.
     xmls.push(...unzipArticles(await fetcher.bytes(link), wanted));
@@ -218,17 +234,23 @@ export async function fetchDouNotices(
   dates: readonly string[],
   today: string,
   credentials: { email: string; password: string } | null,
-): Promise<{ notices: CatalogNotice[]; via: "inlabs" | "dados-abertos"; warning: string | null }> {
-  if (dates.length === 0) return { notices: [], via: credentials ? "inlabs" : "dados-abertos", warning: null };
+): Promise<{
+  notices: CatalogNotice[];
+  via: "inlabs" | "dados-abertos";
+  warning: string | null;
+  /** Nenhum dos dias pedidos teve edição (fim de semana, feriado, edição de hoje ainda não publicada). */
+  noEdition: boolean;
+}> {
+  if (dates.length === 0) return { notices: [], via: credentials ? "inlabs" : "dados-abertos", warning: null, noEdition: false };
   let warning: string | null = null;
   if (credentials) {
     try {
-      const xmls = await fromInlabs(fetcher, dates, credentials.email, credentials.password);
-      return { notices: noticesFromXmls(xmls, today), via: "inlabs", warning: null };
+      const { xmls, missingDays } = await fromInlabs(fetcher, dates, credentials.email, credentials.password);
+      return { notices: noticesFromXmls(xmls, today), via: "inlabs", warning: null, noEdition: missingDays === dates.length };
     } catch (error) {
       warning = `INLABS: ${error instanceof SourceError ? error.message : "falhou"}; usando os Dados Abertos`;
     }
   }
   const xmls = await fromOpenData(fetcher, dates);
-  return { notices: noticesFromXmls(xmls, today), via: "dados-abertos", warning };
+  return { notices: noticesFromXmls(xmls, today), via: "dados-abertos", warning, noEdition: false };
 }

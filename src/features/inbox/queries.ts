@@ -17,6 +17,11 @@ export type InboxData = {
     lastEmailAt: string | null;
     /** Última vez que o script do Google falou com o app. */
     lastContactAt: string | null;
+    /** Erro da última rodada do script, se deu erro. */
+    lastError: string | null;
+    lastErrorAt: string | null;
+    /** Versão do script colado (null nos colados antes do registro de rodadas). */
+    scriptVersion: number | null;
   };
 };
 
@@ -73,6 +78,9 @@ export async function getInboxData(): Promise<InboxData> {
       autoApply: settings.data?.auto_apply ?? true,
       lastEmailAt: lastEmail.data?.received_at ?? null,
       lastContactAt: settings.data?.inbox_last_contact_at ?? null,
+      lastError: settings.data?.inbox_last_error ?? null,
+      lastErrorAt: settings.data?.inbox_last_error_at ?? null,
+      scriptVersion: settings.data?.inbox_script_version ?? null,
     },
   };
 }

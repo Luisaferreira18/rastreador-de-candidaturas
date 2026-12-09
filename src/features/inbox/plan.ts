@@ -6,8 +6,9 @@
 
 import { timestampToISODate } from "@/lib/format";
 import type { Platform } from "@/lib/options";
+import { looksLikePersonName } from "@/lib/person-name";
 import { getStage, type StageKey } from "@/lib/stages";
-import { normalize } from "./parser";
+import { normalize, parseSender } from "./parser";
 import type { InboxKind } from "./types";
 
 export type PlanApplication = {
@@ -28,6 +29,8 @@ export type PlanItem = {
   task_title: string | null;
   due_date: string | null;
   received_at: string;
+  /** Remetente ("Nome <email>"): o domínio ajuda a achar a empresa. */
+  sender?: string | null;
 };
 
 /** Escolhas feitas na tela (todas opcionais). */
@@ -63,7 +66,8 @@ export type InboxPlan =
       task: PlanTask;
       summary: string;
     }
-  | { action: "nada"; reason: string };
+  /** needsChoice: falta a pessoa dizer qual é a candidatura (a sugestão fica esperando). */
+  | { action: "nada"; reason: string; needsChoice?: boolean };
 
 const LEGAL_SUFFIXES = /\b(ltda|s\/?a|sa|me|eireli|epp|inc|corp|group|grupo|brasil|brazil)\b/g;
 
@@ -76,6 +80,68 @@ export function companyKey(name: string): string {
 function roleKey(roleTitle: string): string {
   return normalize(roleTitle).replace(/^\d{4,}\s*[-–|:]\s*/, "").trim();
 }
+
+/** Palavras que não dizem qual é o cargo: nível, tipo de vaga e ligação. */
+const ROLE_FILLER = new Set(
+  "de da do das dos em e para com a o of and the vaga jr junior pleno senior sr i ii iii estagio estagiario estagiaria trainee pessoa".split(" "),
+);
+
+/** "Desenvolvedor Python / Analista de dados" são dois cargos: compara cada um. */
+function roleParts(roleTitle: string): Set<string>[] {
+  return roleKey(roleTitle)
+    .replace(/\([^)]*\)/g, " ")
+    .split(/\s(?:\/|\||ou|or)\s|\s[-–]\s/)
+    .map((part) => new Set(part.split(/[^a-z0-9+#]+/).filter((word) => word.length >= 2 && !ROLE_FILLER.has(word))))
+    .filter((words) => words.size > 0);
+}
+
+/**
+ * Quanto dois cargos se parecem, de 0 a 1. Um contido no outro vale 1
+ * ("Cientista de Dados" e "Cientista de Dados | Machine Learning"); senão,
+ * a proporção de palavras em comum. "Analista de dados" e "Engenheiro de
+ * dados" só têm "dados": não são o mesmo cargo.
+ */
+export function roleSimilarity(a: string, b: string): number {
+  let best = 0;
+  for (const left of roleParts(a)) {
+    for (const right of roleParts(b)) {
+      const shared = [...left].filter((word) => right.has(word)).length;
+      if (shared === 0) continue;
+      if (shared === Math.min(left.size, right.size)) return 1;
+      best = Math.max(best, shared / (left.size + right.size - shared));
+    }
+  }
+  return best;
+}
+
+/** O cargo bate a partir daqui. */
+const SAME_ROLE = 0.5;
+const UNKNOWN_ROLE = "cargo a confirmar";
+
+/** Partes do domínio que não dizem a empresa: "convites@fcinterview.fcamara.com.br" → "fcamara". */
+const GENERIC_DOMAIN =
+  /^(?:www|mail|email|e|em|mg|rh|jobs|careers|carreiras|vagas|talentos|recrutamento|convites|noreply|no-reply|notifications|hire|br|com|net|org|io|co|app|gupy|lever|greenhouse|myworkdayjobs|workday|inhire|solides|kenoby|pandape|recrutei|abler|teamtailor|smartrecruiters|eightfold|oraclecloud|taleo|successfactors)$/;
+
+function domainKeys(senderDomain: string | null | undefined): string[] {
+  return (senderDomain ?? "")
+    .toLowerCase()
+    .split(".")
+    .filter((label) => label.length >= 4 && !GENERIC_DOMAIN.test(label))
+    .map((label) => label.replace(/[^a-z0-9]/g, ""));
+}
+
+function sameCompany(application: PlanApplication, keys: readonly string[]): boolean {
+  const other = companyKey(application.company);
+  return keys.some(
+    (key) => other === key || (Math.min(other.length, key.length) >= 4 && (other.includes(key) || key.includes(other))),
+  );
+}
+
+export type ApplicationMatch = {
+  application: PlanApplication | null;
+  /** A empresa tem candidaturas, mas nenhuma com esse cargo: melhor perguntar que chutar. */
+  ambiguous: PlanApplication[] | null;
+};
 
 /**
  * Sem empresa reconhecida (plataformas como a DigAI escrevem em nome da vaga),
@@ -92,29 +158,50 @@ function matchByRole(roleTitle: string | null, applications: readonly PlanApplic
   return candidates.length === 1 ? candidates[0] : null;
 }
 
-/** Acha a candidatura da mensagem pelo nome da empresa (e, se houver empate, pelo cargo). */
+/**
+ * Acha a candidatura da mensagem pela empresa (nome ou domínio do remetente) e
+ * pelo cargo. Com mais de uma possível e o cargo não batendo com nenhuma, não
+ * escolhe: devolve as possíveis em `ambiguous`.
+ */
+export function findApplication(
+  company: string | null,
+  roleTitle: string | null,
+  applications: readonly PlanApplication[],
+  senderDomain: string | null = null,
+): ApplicationMatch {
+  const nameKey = company ? companyKey(company) : "";
+  const keys = [...(nameKey.length >= 3 ? [nameKey] : []), ...domainKeys(senderDomain)];
+  const candidates = keys.length > 0 ? applications.filter((application) => sameCompany(application, keys)) : [];
+  if (candidates.length === 0) return { application: matchByRole(roleTitle, applications), ambiguous: null };
+
+  const active = (application: PlanApplication) => getStage(application.stage).kind !== "final";
+  const newest = (list: PlanApplication[]) =>
+    [...list].sort((a, b) => Number(active(b)) - Number(active(a)) || b.updated_at.localeCompare(a.updated_at))[0];
+
+  const known = candidates.filter((application) => normalize(application.role_title) !== UNKNOWN_ROLE);
+  if (roleTitle && known.length > 0) {
+    const scored = known.map((application) => ({ application, similarity: roleSimilarity(roleTitle, application.role_title) }));
+    const best = Math.max(...scored.map((entry) => entry.similarity));
+    if (best >= SAME_ROLE) return { application: newest(scored.filter((entry) => entry.similarity === best).map((entry) => entry.application)), ambiguous: null };
+    // Cargo diferente de todos: pode ser outra vaga da mesma empresa.
+    return { application: null, ambiguous: candidates };
+  }
+
+  // Sem cargo para comparar: só decide se as em andamento são da mesma vaga.
+  const open = candidates.filter(active);
+  const distinctRoles = new Set(open.map((application) => roleKey(application.role_title)));
+  if (open.length > 1 && distinctRoles.size > 1) return { application: null, ambiguous: open };
+  return { application: newest(candidates), ambiguous: null };
+}
+
+/** A candidatura da mensagem, ou null se não houver (ou se for preciso escolher). */
 export function matchApplication(
   company: string | null,
   roleTitle: string | null,
   applications: readonly PlanApplication[],
+  senderDomain: string | null = null,
 ): PlanApplication | null {
-  const key = company ? companyKey(company) : "";
-  if (key.length < 3) return matchByRole(roleTitle, applications);
-
-  const candidates = applications.filter((application) => {
-    const other = companyKey(application.company);
-    if (other === key) return true;
-    return Math.min(other.length, key.length) >= 4 && (other.includes(key) || key.includes(other));
-  });
-  if (candidates.length === 0) return matchByRole(roleTitle, applications);
-
-  const role = roleTitle ? roleKey(roleTitle) : null;
-  const score = (application: PlanApplication) =>
-    (companyKey(application.company) === key ? 4 : 0) +
-    (getStage(application.stage).kind !== "final" ? 2 : 0) +
-    (role && normalize(application.role_title).includes(role) ? 1 : 0);
-
-  return [...candidates].sort((a, b) => score(b) - score(a) || b.updated_at.localeCompare(a.updated_at))[0];
+  return findApplication(company, roleTitle, applications, senderDomain).application;
 }
 
 /**
@@ -147,12 +234,30 @@ export function planInboxItem(
   const task = buildTask(item, overrides);
   const target = overrides.stage !== undefined ? overrides.stage : item.suggested_stage;
 
-  const existing =
+  const found: ApplicationMatch =
     overrides.applicationId === "nova"
-      ? null
+      ? { application: null, ambiguous: null }
       : overrides.applicationId
-        ? (applications.find((application) => application.id === overrides.applicationId) ?? null)
-        : matchApplication(overrides.company ?? item.company, overrides.roleTitle ?? item.role_title, applications);
+        ? { application: applications.find((application) => application.id === overrides.applicationId) ?? null, ambiguous: null }
+        : findApplication(
+            overrides.company ?? item.company,
+            overrides.roleTitle ?? item.role_title,
+            applications,
+            parseSender(item.sender).domain,
+          );
+  const existing = found.application;
+
+  // Confirmação de inscrição com cargo diferente das candidaturas da empresa: é uma inscrição nova.
+  const newApplication = item.kind === "confirmacao" && Boolean(overrides.roleTitle ?? item.role_title);
+  if (!existing && found.ambiguous && !newApplication) {
+    const name = found.ambiguous[0].company;
+    const role = overrides.roleTitle ?? item.role_title;
+    return {
+      action: "nada",
+      reason: `${name} tem ${found.ambiguous.length === 1 ? "uma candidatura" : `${found.ambiguous.length} candidaturas`}, mas nenhuma com o cargo ${role ? `"${role}"` : "da mensagem"}. Escolha a candidatura ou crie uma nova.`,
+      needsChoice: true,
+    };
+  }
 
   if (existing) {
     const stage = decideStage(existing.stage, target ?? null);
@@ -177,7 +282,17 @@ export function planInboxItem(
   }
 
   const company = (overrides.company ?? item.company)?.trim();
-  if (!company) return { action: "nada", reason: "Não deu para saber a empresa. Escolha a candidatura ou informe a empresa." };
+  if (!company) {
+    return { action: "nada", reason: "Não deu para saber a empresa. Escolha a candidatura ou informe a empresa.", needsChoice: true };
+  }
+  // "Renê Guimarães adicionada em Candidatura enviada": nome de pessoa só vira empresa se você digitar.
+  if (overrides.company === undefined && looksLikePersonName(company)) {
+    return {
+      action: "nada",
+      reason: `"${company}" parece nome de pessoa. Escolha a candidatura ou informe a empresa.`,
+      needsChoice: true,
+    };
+  }
 
   const stage = target ?? "enviada";
   const sent = (getStage(stage).funnelOrder ?? 0) >= 1 || stage === "reprovada";

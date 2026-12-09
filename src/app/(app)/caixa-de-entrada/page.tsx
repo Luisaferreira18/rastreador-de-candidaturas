@@ -1,4 +1,4 @@
-import { CheckCheck, ClipboardPaste, Mail, MailCheck, MailPlus, Sparkles } from "lucide-react";
+import { CheckCheck, ClipboardPaste, Mail, MailCheck, MailPlus, MailWarning, Sparkles } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -10,7 +10,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AutoApplyToggle } from "@/features/inbox/components/auto-apply-toggle";
 import { PasteMessageDialog } from "@/features/inbox/components/paste-message-dialog";
 import { SuggestionCard } from "@/features/inbox/components/suggestion-card";
+import { similarCounts } from "@/features/inbox/batch";
 import { getInboxData } from "@/features/inbox/queries";
+import { scriptHealth } from "@/features/inbox/script-health";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -44,6 +46,8 @@ export default function InboxPage() {
 
 async function InboxContent() {
   const { pending, history, applications, settings } = await getInboxData();
+  const health = scriptHealth(settings);
+  const trouble = health.state === "parado" || health.state === "erro";
 
   return (
     <div className="space-y-6">
@@ -52,21 +56,44 @@ async function InboxContent() {
           <span
             className={cn(
               "flex size-9 items-center justify-center rounded-lg",
-              settings.hasToken ? "bg-green-500/10 text-green-600 dark:text-green-400" : "bg-muted text-muted-foreground",
+              trouble
+                ? "bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                : settings.hasToken
+                  ? "bg-green-500/10 text-green-600 dark:text-green-400"
+                  : "bg-muted text-muted-foreground",
             )}
           >
-            {settings.hasToken ? <MailCheck className="size-4" /> : <Mail className="size-4" />}
+            {trouble ? <MailWarning className="size-4" /> : settings.hasToken ? <MailCheck className="size-4" /> : <Mail className="size-4" />}
           </span>
           <div className="text-sm">
-            <p className="font-medium">{settings.hasToken ? "E-mail conectado" : "E-mail não conectado"}</p>
+            <p className="font-medium">
+              {health.state === "parado"
+                ? "O script do Gmail parou"
+                : health.state === "erro"
+                  ? "O script do Gmail deu erro"
+                  : settings.hasToken
+                    ? "E-mail conectado"
+                    : "E-mail não conectado"}
+            </p>
             <p className="text-xs text-muted-foreground">
-              {settings.hasToken
-                ? settings.lastContactAt
-                  ? `O script conferiu o Gmail em ${formatDateTime(settings.lastContactAt)}`
-                  : settings.lastEmailAt
-                    ? `Última mensagem recebida em ${formatDateTime(settings.lastEmailAt)}`
-                    : "Nenhuma mensagem recebida ainda. O script confere o Gmail a cada 10 minutos."
-                : "Conecte o Gmail para as respostas das empresas chegarem sozinhas (grátis)."}
+              {trouble ? (
+                <>
+                  Última rodada em {formatDateTime(health.lastContactAt)}.{" "}
+                  <Link href="/conexoes#email" className="font-medium text-foreground underline underline-offset-4">
+                    Ver em Conexões
+                  </Link>
+                </>
+              ) : health.state === "ok" ? (
+                `O script conferiu o Gmail em ${formatDateTime(health.lastContactAt)}`
+              ) : settings.hasToken ? (
+                settings.lastEmailAt ? (
+                  `Última mensagem recebida em ${formatDateTime(settings.lastEmailAt)}`
+                ) : (
+                  "Nenhuma mensagem recebida ainda. O script confere o Gmail a cada 10 minutos."
+                )
+              ) : (
+                "Conecte o Gmail para as respostas das empresas chegarem sozinhas (grátis)."
+              )}
             </p>
           </div>
         </div>
@@ -96,7 +123,7 @@ async function InboxContent() {
         ) : (
           <div className="space-y-3">
             {pending.map((item) => (
-              <SuggestionCard key={item.id} item={item} applications={applications} />
+              <SuggestionCard key={item.id} item={item} applications={applications} similar={similarCounts(item, pending)} />
             ))}
           </div>
         )}

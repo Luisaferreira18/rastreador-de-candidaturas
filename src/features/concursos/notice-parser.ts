@@ -16,6 +16,7 @@
  */
 
 import { findUFs, isUF, toUF, type UF } from "@/features/job-search/brazil";
+import { internshipRequirements, type InternshipRequirements } from "@/features/job-search/internship";
 import type { DateKind, EducationLevel, Sphere } from "@/lib/concurso-options";
 import { parseBRLToCents } from "@/lib/format";
 import { sortSchedule } from "./schedule";
@@ -40,7 +41,52 @@ export type NoticeReading = {
   registrationUrl: string | null;
   noticeUrl: string | null;
   dates: NoticeDate[];
+  /** Seleção de estagiários: o que ela pede de período e de tempo até a formatura, e a bolsa. */
+  internship: InternshipNotice | null;
 };
+
+export type InternshipNotice = InternshipRequirements & { stipendCents: number | null };
+
+/** O edital é de seleção de estagiários (TJ, MP, TRT, TCE, prefeitura...)? */
+export function isInternshipNotice(text: string): boolean {
+  // "Estágio probatório" é de concurso: não conta.
+  const head = fold(text.slice(0, 4000)).replace(/\s+/g, " ").replace(/estagio probatorio/g, "");
+  return (
+    /\bestagi(?:o|arios?|arias?)\b/.test(head) &&
+    /selecao|processo seletivo|cadastro (?:de )?reserva/.test(head) &&
+    !/concurso publico/.test(head)
+  );
+}
+
+/** Bolsa do estágio: o primeiro valor depois de "bolsa" (o auxílio-transporte vem em seguida). */
+function findStipend(text: string): number | null {
+  const match = /bolsa(?:[\s-]+(?:de\s+)?(?:est[aá]gio|aux[ií]lio))?[^$;]{0,120}?R\$\s*([\d.]+,\d{2})/i.exec(text);
+  return match ? parseBRLToCents(match[1]) : null;
+}
+
+/** "Seleção de estudantes de graduação em Geografia" → "Estágio em Geografia". */
+function internshipRoles(text: string): string[] {
+  const courses = [...text.replace(/\s+/g, " ").matchAll(/gradua[çc][ãa]o em (\p{Lu}\p{Ll}+(?: (?:(?:de|da|do|e) )?\p{Lu}\p{Ll}+){0,3})/gu)].map(
+    (match) => match[1],
+  );
+  return [...new Set(courses)].slice(0, 5).map((course) => `Estágio em ${course}`);
+}
+
+/**
+ * Alguns PDFs (os do MPMG) guardam o acento como um caractere separado, e o
+ * texto sai "Ministe\u0015rio", "seleça,o". Só mexe quando o sinal aparece.
+ */
+export function repairAccents(text: string): string {
+  if (!text.includes("\u0015")) return text;
+  return text
+    .replace(/([aeiouAEIOU])\u0015/g, "$1́")
+    .replace(/\u0015/g, "")
+    .replace(/a,o/g, "ão")
+    .replace(/o,e/g, "õe")
+    .replace(/([aeo])B(?=[a-z])/g, "$1̂")
+    .replace(/\baK/g, "à")
+    .normalize("NFC");
+}
 
 /** Minúsculas e sem acentos. */
 function fold(text: string): string {
@@ -435,6 +481,8 @@ function organFromIntro(text: string): string | null {
     new RegExp(String.raw`(?:^|\n|\.\s)(?:O|A)\s+[^\n,]{0,80}?\s+d[oa]s?\s+((?:${INSTITUTION})[^\n]{3,140}?)${ending}`, "i"),
     new RegExp(String.raw`(?:^|\n)(?:O|A)\s+((?:${INSTITUTION})[^\n]{3,140}?)${ending}`, "i"),
     new RegExp(String.raw`\b((?:prefeitura municipal|c[aâ]mara municipal|munic[ií]pio) de [A-ZÀ-Ú][^\n,;.]{2,60})`, "i"),
+    // "A Procuradoria-Geral de Justiça do Ministério Público do Estado de Minas Gerais (MPMG)"
+    /(Ministério Público d[oe] (?:Estado d[eoa] )?\p{Lu}\p{Ll}+(?: (?:d[eoa] )?\p{Lu}\p{Ll}+){0,3})/u,
   ];
   for (const pattern of patterns) {
     const match = pattern.exec(head);
@@ -455,14 +503,39 @@ export function findOrgan(text: string): string | null {
 const ROLE_WORDS =
   "analista|t[eé]cnic[oa]|auditor|auditora|professor|professora|assistente|auxiliar|agente|escritur[aá]rio|procurador|especialista|m[eé]dic[oa]|enfermeir[oa]|engenheir[oa]|advogad[oa]|oficial|inspetor|delegad[oa]|perito|perita|escriv[aã]o|investigador|pesquisador|fiscal|contador|psic[oó]log[oa]|assistente social|nutricionista|farmac[eê]utic[oa]|bibliotec[aá]ri[oa]|arquiteto|economista|administrador|motorista|operador|guarda|soldado|policial";
 
+/**
+ * Frase do edital, e não nome de cargo: "Professor de Apoio (AEE): atendimento
+ * concedido à pessoa candidata que necessite acompanhamento..." fala do
+ * atendimento especial na prova.
+ */
+const PROSE =
+  /\bque\b|\bcandidat|\bnecessit|\bconcedid|\batendimento\b|\bdeficien|\blactante|\bdever[aã]o?\b|\bser[aã]o?\b|\bpoder[aã]o?\b|\bconforme\b|\bnos termos\b|\binscri[cç]|\bprova\b|\bedital\b|\bmediante\b/;
+
+/** O texto parece nome de cargo? Vale também para os cargos já guardados no catálogo. */
+export function isPlausibleRole(role: string): boolean {
+  const folded = fold(role);
+  if (role.length < 4 || role.length > 160) return false;
+  if (PROSE.test(folded)) return false;
+  // Nome de cargo é curto, mesmo os longos da CGU ("Auditor Federal de Finanças e Controle (AFFC) -
+  // Especialidade: Tecnologia da Informação - Ciência de Dados" tem 10 palavras de 3 letras ou mais).
+  return (folded.match(/[a-z]{3,}/g) ?? []).length <= 12;
+}
+
 function cleanRole(raw: string): string | null {
-  const role = raw
+  let role = raw
     .replace(/\s*\|.*$/, "")
-    .replace(/[:;.,\s]+$/, "")
     .replace(/\s+/g, " ")
     .trim();
+  // "Técnico em Enfermagem: requisitos..." → o cargo é o que vem antes dos dois-pontos,
+  // quando depois vem uma frase (letra minúscula). "Analista: Área Judiciária" continua inteiro.
+  const colon = /^([^:]{4,120}):\s*(\S)/.exec(role);
+  if (colon && colon[2] === colon[2].toLowerCase() && colon[2] !== colon[2].toUpperCase()) {
+    if (PROSE.test(fold(role.slice(colon[0].length - 1)))) return null;
+    role = colon[1];
+  }
+  role = role.replace(/[:;.,\s]+$/, "").trim();
   const folded = fold(role);
-  if (role.length < 4 || role.length > 160) return null;
+  if (!isPlausibleRole(role)) return null;
   if (/ensino (superior|medio|fundamental)|completo|nivel (superior|medio)|^(analista|tecnico)s?$|todas as|valor da/.test(folded)) return null;
   return titleCase(role);
 }
@@ -628,9 +701,12 @@ export function findLinks(text: string): { registrationUrl: string | null; notic
 // Tudo junto
 // ---------------------------------------------------------------------------
 
-export function parseNotice(text: string, today: string): NoticeReading {
+export function parseNotice(rawText: string, today: string): NoticeReading {
+  const text = repairAccents(rawText);
+  const isInternship = isInternshipNotice(text);
+  const stipendCents = isInternship ? findStipend(text) : null;
   const organ = findOrgan(text);
-  const roles = findRoles(text);
+  const roles = isInternship ? internshipRoles(text) : findRoles(text);
   const sphere = findSphere(text, organ);
   const { city, state } = findPlace(organ, sphere, text);
   const links = findLinks(text);
@@ -638,7 +714,7 @@ export function parseNotice(text: string, today: string): NoticeReading {
     organ,
     roles,
     examBoard: findExamBoard(text),
-    salaries: findSalaries(text),
+    salaries: stipendCents !== null ? [stipendCents] : findSalaries(text),
     feeCents: findFee(text),
     vacancies: findVacancies(text),
     reserveList: /cadastro (de )?reserva/i.test(text),
@@ -649,5 +725,7 @@ export function parseNotice(text: string, today: string): NoticeReading {
     registrationUrl: links.registrationUrl,
     noticeUrl: links.noticeUrl,
     dates: findNoticeDates(text, today),
+    // As mesmas regras dos estágios das vagas sugeridas ("a partir do 3º período", "no mínimo 12 meses").
+    internship: isInternship ? { ...internshipRequirements(fold(text)), stipendCents } : null,
   };
 }

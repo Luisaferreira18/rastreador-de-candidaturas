@@ -4,6 +4,8 @@ import type { JobType, WorkModel } from "@/lib/options";
 /** De onde a vaga veio. */
 export type JobSource = "gupy" | "greenhouse" | "lever" | "linkedin";
 export type LeadStatus = "nova" | "adicionada" | "descartada";
+/** Por que uma vaga "nova" foi vista encerrada. */
+export type LeadClosedReason = "prazo" | "fonte";
 
 export const SOURCE_LABELS: Record<JobSource, string> = {
   gupy: "Gupy",
@@ -55,6 +57,10 @@ export type ResumeEducation = {
   course: string | null;
   status: EducationStatus | null;
   graduationYear: number | null;
+  /** Mês da formatura (1 a 12), quando se sabe. */
+  graduationMonth: number | null;
+  /** Período ou semestre que a pessoa está cursando. */
+  currentPeriod: number | null;
 };
 
 /** O perfil já no formato usado pela busca (vem da tabela job_profiles). */

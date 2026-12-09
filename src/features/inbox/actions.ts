@@ -12,6 +12,7 @@ import { STAGE_KEYS } from "@/lib/stages";
 import { createClient } from "@/lib/supabase/server";
 import type { Database, Tables } from "@/types/database";
 import { parseMessage } from "./parser";
+import { similarItems, type BatchBy } from "./batch";
 import { planInboxItem, type InboxPlan, type PlanOverrides } from "./plan";
 
 type Client = SupabaseClient<Database>;
@@ -166,6 +167,41 @@ export async function ignoreInboxItem(itemId: string): Promise<ActionResult> {
   return success();
 }
 
+/** Ignora de uma vez as sugestões pendentes do mesmo remetente ou do mesmo tipo. */
+export async function ignoreSimilarInboxItems(itemId: string, by: BatchBy): Promise<ActionResult<{ count: number }>> {
+  if (!idSchema.safeParse(itemId).success || (by !== "remetente" && by !== "tipo")) return failure("Sugestão inválida.");
+  const user = await getCurrentUser();
+  if (!user) return failure(SESSION_EXPIRED);
+  const supabase = await createClient();
+
+  const { data: pending, error: loadError } = await supabase
+    .from("inbox_items")
+    .select("id, sender, kind")
+    .eq("user_id", user.id)
+    .eq("status", "pendente")
+    .limit(500);
+  if (loadError) return failure(friendlyDbError(loadError, "Não foi possível ignorar as sugestões."));
+  const target = pending?.find((item) => item.id === itemId);
+  if (!target) return failure("Essa sugestão já foi resolvida.");
+
+  const ids = similarItems(target, pending ?? [], by);
+  const { data, error } = await supabase
+    .from("inbox_items")
+    .update({
+      status: "ignorada",
+      resolution: by === "remetente" ? "Ignorada com as do mesmo remetente" : "Ignorada com as do mesmo tipo",
+      resolved_at: new Date().toISOString(),
+    })
+    .in("id", ids)
+    .eq("user_id", user.id)
+    .eq("status", "pendente")
+    .select("id");
+  if (error) return failure(friendlyDbError(error, "Não foi possível ignorar as sugestões."));
+
+  revalidateApp();
+  return success({ count: data?.length ?? 0 });
+}
+
 /**
  * Aplica sozinho o que é inequívoco (confirmações de inscrição e reprovações
  * com frase clara), se a pessoa deixou a automação ligada. Chamada quando o
@@ -195,6 +231,8 @@ export async function processInbox(): Promise<ActionResult<{ applied: { summary:
     const applied: { summary: string; applicationId: string }[] = [];
     for (const item of items) {
       const plan = planInboxItem(item, applications);
+      // Sem saber a candidatura, não chuta: a sugestão espera a escolha na tela.
+      if (plan.action === "nada" && plan.needsChoice) continue;
       if (plan.action === "nada") {
         // Nada a fazer (ex.: e-mail atrasado de etapa anterior): resolve sem mexer na vaga.
         await supabase

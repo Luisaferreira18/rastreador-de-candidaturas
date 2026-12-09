@@ -15,6 +15,7 @@ const HEADER = [
   "Local",
   "Remuneração (R$)",
   "Data da candidatura",
+  "Currículo enviado",
   "Link da vaga",
   "Observações",
   "Próximos passos",
@@ -39,7 +40,7 @@ export function buildApplicationsCsv(data: {
     const tasks = (tasksByApplication.get(application.id) ?? [])
       .map((task) => {
         const due = task.due_date ? ` (até ${formatDate(task.due_date)})` : "";
-        return `${task.done ? "[feita] " : ""}${task.title}${due}`;
+        return `${task.done ? "[feita] " : ""}${task.kind === "pendencia" ? "[pendência] " : ""}${task.title}${due}`;
       })
       .join(" | ");
     const timeline = (historyByApplication.get(application.id) ?? [])
@@ -57,6 +58,7 @@ export function buildApplicationsCsv(data: {
       application.location,
       application.salary_cents === null ? null : centsToInput(application.salary_cents),
       application.applied_at ? formatDate(application.applied_at) : null,
+      application.resume_version,
       application.job_url,
       application.notes,
       tasks,

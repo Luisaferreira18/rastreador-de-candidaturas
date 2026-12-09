@@ -78,6 +78,8 @@ export function gupyCompanyName(careerPageName: string | undefined, jobUrl: stri
       /^(?:programa\s+de\s+)?(?:est[aá]gios?|trainee|vagas|carreiras?|oportunidades|trabalhe\s+(?:conosco|na|no))\s+(?:(?:na|no|da|do|de|-)\s+)?/i,
       "",
     );
+  // "Estágio 2027 - Grupo Solví": o ano só aparece depois de tirar "Estágio".
+  name = name.replace(/^20\d\d\s*[-|–:]\s*/, "");
   // "Instituto Infnet - Venha ser estagiário ou trainee!" → "Instituto Infnet"
   // "Youse Seguros | Programa de Estágio 2026" → "Youse Seguros"
   const [first, ...rest] = name.split(/\s+[-|–]\s+/);

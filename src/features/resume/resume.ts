@@ -3,6 +3,7 @@
  * da tabela `resumes` (e volta).
  */
 
+import { formatDate, timestampToISODate } from "@/lib/format";
 import type { Json, Tables, TablesInsert } from "@/types/database";
 import { z } from "zod";
 import {
@@ -38,6 +39,11 @@ export function cleanFileName(name: string): string {
   return base.slice(0, 200);
 }
 
+/** "cv-dados.pdf (versão de 05/12/2026)": a data separa dois arquivos com o mesmo nome. */
+export function resumeVersionLabel(resume: Pick<Resume, "file_name" | "uploaded_at">): string {
+  return `${resume.file_name.slice(0, 170)} (versão de ${formatDate(timestampToISODate(resume.uploaded_at))})`;
+}
+
 export function toResumeRow(
   userId: string,
   file: { name: string; size: number },
@@ -53,6 +59,8 @@ export function toResumeRow(
     course: extraction.course,
     education_status: extraction.educationStatus,
     graduation_year: extraction.graduationYear,
+    graduation_month: extraction.graduationMonth,
+    current_period: extraction.currentPeriod,
     experience_months: extraction.experienceMonths,
     city: extraction.city?.slice(0, 80) ?? null,
     state: extraction.state,
@@ -72,6 +80,20 @@ export const educationFormSchema = z.object({
     .min(1950, "Informe o ano com 4 dígitos.")
     .max(2100, "Informe o ano com 4 dígitos.")
     .nullable(),
+  graduationMonth: z
+    .number({ error: "Escolha o mês da formatura." })
+    .int("Escolha o mês da formatura.")
+    .min(1, "Escolha o mês da formatura.")
+    .max(12, "Escolha o mês da formatura.")
+    .nullable()
+    .default(null),
+  currentPeriod: z
+    .number({ error: "Informe o período com um número." })
+    .int("Informe o período com um número.")
+    .min(1, "Informe o período com um número de 1 a 20.")
+    .max(20, "Informe o período com um número de 1 a 20.")
+    .nullable()
+    .default(null),
   experienceMonths: z
     .number({ error: "Informe a experiência em meses." })
     .int("Informe a experiência em meses.")
@@ -80,7 +102,8 @@ export const educationFormSchema = z.object({
     .nullable(),
 });
 
-export type EducationFormValues = z.infer<typeof educationFormSchema>;
+/** Mês e período são opcionais para quem chama (valem null). */
+export type EducationFormValues = z.input<typeof educationFormSchema>;
 
 export function parseEducationStatus(value: string | null): EducationStatus | null {
   return value === "cursando" || value === "concluido" ? value : null;

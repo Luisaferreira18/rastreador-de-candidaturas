@@ -19,7 +19,7 @@ const { updateResumeEducation } = await import("@/features/resume/actions");
 
 const TODAY = "2026-11-06";
 const YEAR = 2026;
-const STUDENT: ResumeEducation = { course: "Sistemas de Informação", status: "cursando", graduationYear: 2027 };
+const STUDENT: ResumeEducation = { course: "Sistemas de Informação", status: "cursando", graduationYear: 2027, graduationMonth: null, currentPeriod: null };
 
 /** Os textos abaixo vieram de descrições reais da Gupy (nov/2026). */
 describe("a vaga pede curso superior terminado?", () => {
@@ -134,7 +134,7 @@ describe("a vaga combina com a formação da pessoa?", () => {
   });
 
   it("quem já se formou não perde nada por causa disso", () => {
-    const graduated: ResumeEducation = { course: "Sistemas de Informação", status: "concluido", graduationYear: 2024 };
+    const graduated: ResumeEducation = { course: "Sistemas de Informação", status: "concluido", graduationYear: 2024, graduationMonth: null, currentPeriod: null };
     expect(fit("Ensino superior completo.", "clt", graduated).excluded).toBeNull();
     expect(fit("Vaga de estágio.", "estagio", graduated).warnings).toEqual([
       "Estágio pede matrícula ativa: seu currículo diz curso concluído",
@@ -164,7 +164,7 @@ describe("a vaga combina com a formação da pessoa?", () => {
 
   it("sem currículo ou sem a situação do curso, nada muda", () => {
     expect(fit("Ensino superior completo.", "clt", null).excluded).toBeNull();
-    expect(fit("Ensino superior completo.", "clt", { course: null, status: null, graduationYear: null })).toEqual({
+    expect(fit("Ensino superior completo.", "clt", { course: null, status: null, graduationYear: null, graduationMonth: null, currentPeriod: null })).toEqual({
       excluded: null,
       warnings: [],
       otherCourse: false,
@@ -242,6 +242,8 @@ describe("toSearchProfile", () => {
       course: "Direito",
       status: "cursando",
       graduationYear: 2027,
+      graduationMonth: null,
+      currentPeriod: null,
     });
     expect(toSearchProfile(row, { ...resume, education_status: "??" as never }).resumeEducation?.status).toBeNull();
     expect(toSearchProfile(row).resumeEducation).toBeNull();
@@ -384,6 +386,22 @@ describe("corrigir a formação", () => {
       filters: [["user_id", "u1"]],
     });
     expect(fake.calls.find((call) => call.table === "job_profiles")).toMatchObject({ payload: { last_run_at: null } });
+  });
+
+  it("guarda mês e período; mês sem ano e período de curso concluído ficam vazios", async () => {
+    const save = async (values: Parameters<typeof updateResumeEducation>[0]) => {
+      const fake = createFakeSupabase({
+        "resumes.select": { data: { skills: [] }, error: null },
+        "resumes.update": { data: { user_id: "u1" }, error: null },
+      });
+      vi.mocked(createClient).mockResolvedValue(fake.client as never);
+      await updateResumeEducation(values);
+      return fake.calls.find((call) => call.table === "resumes" && call.operation === "update")?.payload;
+    };
+    expect(await save({ ...VALUES, graduationMonth: 7, currentPeriod: 7 })).toMatchObject({ graduation_month: 7, current_period: 7 });
+    expect(await save({ ...VALUES, graduationYear: null, graduationMonth: 7 })).toMatchObject({ graduation_month: null });
+    expect(await save({ ...VALUES, status: "concluido", currentPeriod: 7 })).toMatchObject({ current_period: null });
+    expect(await updateResumeEducation({ ...VALUES, graduationMonth: 13 })).toMatchObject({ error: "Escolha o mês da formatura." });
   });
 
   it("recusa na demo, sem tocar no banco", async () => {

@@ -1,4 +1,4 @@
-import { CalendarClock, Mail, MessageCircle, ShieldCheck } from "lucide-react";
+import { CalendarClock, Mail, MessageCircle, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/page-header";
@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser, requireUser } from "@/features/auth/session";
 import { ConnectEmail } from "@/features/inbox/components/connect-email";
 import { getInboxData } from "@/features/inbox/queries";
+import { scriptHealth } from "@/features/inbox/script-health";
 import { buildDailyReport } from "@/features/report/build";
 import { loadSnapshotForUser } from "@/features/report/load";
 import { renderReportEmail } from "@/features/report/render";
@@ -102,26 +103,48 @@ export default function ConnectionsPage() {
 
 async function EmailStatus() {
   const { settings } = await getInboxData();
+  const health = scriptHealth(settings);
+
+  if (health.state === "sem-script") return <p className="text-sm text-muted-foreground">Ainda não conectado.</p>;
+  if (health.state === "nunca-rodou") {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Script gerado.{" "}
+        {settings.lastEmailAt
+          ? `Última mensagem recebida em ${formatDateTime(settings.lastEmailAt)}.`
+          : "Nenhuma mensagem recebida ainda."}{" "}
+        Se você colou o script antes desta versão, gere e cole de novo: daqui para frente ele se atualiza sozinho.
+      </p>
+    );
+  }
+  if (health.state === "parado" || health.state === "erro") {
+    return (
+      <div role="alert" className="flex gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+        <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
+        <div className="space-y-1">
+          <p className="font-medium">
+            {health.state === "parado"
+              ? `O script parou: a última rodada foi em ${formatDateTime(health.lastContactAt)}.`
+              : "A última rodada do script deu erro."}
+          </p>
+          {health.state === "erro" && <p className="font-mono text-xs break-words text-muted-foreground">{health.error}</p>}
+          <p className="text-muted-foreground">
+            {health.state === "parado"
+              ? "Ele roda a cada 10 minutos. No Apps Script, veja em Acionadores se o agendamento ainda existe e em Execuções o motivo; se precisar, rode a função configurar de novo."
+              : "No Apps Script, veja em Execuções o que aconteceu. Se o token não vale mais, gere um script novo aqui e cole de novo."}
+          </p>
+        </div>
+      </div>
+    );
+  }
   return (
     <p className="text-sm">
-      {settings.hasToken && settings.lastContactAt ? (
-        <>
-          <span className="font-medium text-green-700 dark:text-green-400">Conectado.</span>{" "}
-          <span className="text-muted-foreground">
-            O script conferiu o Gmail pela última vez em {formatDateTime(settings.lastContactAt)}.
-          </span>
-        </>
-      ) : settings.hasToken ? (
-        <span className="text-muted-foreground">
-          Script gerado.{" "}
-          {settings.lastEmailAt
-            ? `Última mensagem recebida em ${formatDateTime(settings.lastEmailAt)}.`
-            : "Nenhuma mensagem recebida ainda."}{" "}
-          Se você colou o script antes desta versão, gere e cole de novo: daqui para frente ele se atualiza sozinho.
-        </span>
-      ) : (
-        <span className="text-muted-foreground">Ainda não conectado.</span>
-      )}
+      <span className="font-medium text-green-700 dark:text-green-400">Conectado.</span>{" "}
+      <span className="text-muted-foreground">
+        O script conferiu o Gmail pela última vez em {formatDateTime(health.lastContactAt)}.
+        {health.outdated &&
+          " Há uma versão nova do script, que avisa aqui quando algo dá errado: gere e cole de novo quando puder."}
+      </span>
     </p>
   );
 }

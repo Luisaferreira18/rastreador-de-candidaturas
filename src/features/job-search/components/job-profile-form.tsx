@@ -110,11 +110,14 @@ export function JobProfileForm({
   isNew,
   resume,
   isDemo,
+  openEducation = false,
 }: {
   defaultValues: JobProfileFormValues;
   isNew: boolean;
   resume: Resume | null;
   isDemo: boolean;
+  /** Abre a correção da formação e da experiência (atalho da página de vagas). */
+  openEducation?: boolean;
 }) {
   const uid = useId();
   const fid = (name: string) => `${uid}-${name}`;
@@ -177,7 +180,7 @@ export function JobProfileForm({
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-8">
-      <ResumeCard resume={resume} isDemo={isDemo} onApply={applyResume} />
+      <ResumeCard resume={resume} isDemo={isDemo} onApply={applyResume} openEducation={openEducation} />
 
       <fieldset className="grid gap-5 sm:grid-cols-2" disabled={pending}>
         <legend className="float-left w-full text-sm font-semibold sm:col-span-2">O que você procura</legend>

@@ -6,15 +6,21 @@ import type { Task } from "@/features/applications/types";
 import { failure, friendlyDbError, success, zodFieldErrors, type ActionResult } from "@/lib/action-result";
 import { revalidateApp } from "@/lib/revalidate";
 import { createClient } from "@/lib/supabase/server";
+import type { TaskKind } from "@/types/database";
 import { parentColumns, taskFormSchema, taskParentSchema, type TaskFormValues, type TaskParent } from "./schema";
 
 const SESSION_EXPIRED = "Sua sessão expirou. Entre novamente para continuar.";
 const TASK_NOT_FOUND = "Não encontramos essa tarefa. Atualize a página.";
 const idSchema = z.uuid();
 
-/** Cria um próximo passo numa candidatura ou num concurso. */
-export async function createTask(parent: TaskParent, values: TaskFormValues): Promise<ActionResult<Task>> {
+/** Cria um próximo passo ou uma pendência numa candidatura ou num concurso. */
+export async function createTask(
+  parent: TaskParent,
+  values: TaskFormValues,
+  kind: TaskKind = "passo",
+): Promise<ActionResult<Task>> {
   if (!taskParentSchema.safeParse(parent).success) return failure("Não encontramos onde salvar o próximo passo.");
+  if (kind !== "passo" && kind !== "pendencia") return failure("Tipo de tarefa inválido.");
   const parsed = taskFormSchema.safeParse(values);
   if (!parsed.success) return failure("Revise o próximo passo.", zodFieldErrors(parsed.error));
 
@@ -29,6 +35,7 @@ export async function createTask(parent: TaskParent, values: TaskFormValues): Pr
       user_id: user.id,
       title: parsed.data.title,
       due_date: parsed.data.dueDate || null,
+      kind,
     })
     .select("*")
     .single();

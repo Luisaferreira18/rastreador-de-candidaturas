@@ -29,6 +29,7 @@ const validValues = {
   stage: "enviada" as const,
   priority: "alta" as const,
   notes: "",
+  resumeVersion: " cv-dados.pdf ",
 };
 
 describe("validação do formulário de candidatura", () => {
@@ -88,6 +89,7 @@ describe("validação do formulário de candidatura", () => {
       stage: "enviada",
       priority: "alta",
       notes: null,
+      resume_version: "cv-dados.pdf",
     });
   });
 });

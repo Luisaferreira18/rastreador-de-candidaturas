@@ -15,7 +15,7 @@ import { toConcursoSearchProfile } from "./profile";
 import { fetchQueridoDiario } from "./querido-diario";
 import { MIN_CONCURSO_SCORE, scoreNotice } from "./score";
 import { noticeToRow, rowToNotice } from "./rows";
-import type { CatalogNotice, CityCoverage, ConcursoSearchStats } from "./types";
+import type { CatalogNotice, CityCoverage, ConcursoSearchStats, SourceStatus } from "./types";
 
 export { noticeToRow, rowToNotice };
 
@@ -40,6 +40,10 @@ export function inlabsCredentials(): { email: string; password: string } | null 
   return email && password ? { email, password } : null;
 }
 
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
 /** Dias de `from` até `to`, inclusive. */
 function daysBetween(from: string, to: string): string[] {
   const days: string[] = [];
@@ -54,25 +58,46 @@ function daysBetween(from: string, to: string): string[] {
 export async function refreshCatalog(
   admin: Client,
   options: { places: readonly string[]; fetcher?: Fetcher; today?: string; now?: Date },
-): Promise<{ added: number; errors: string[]; coverage: CityCoverage[] }> {
+): Promise<{ added: number; errors: string[]; coverage: CityCoverage[]; sources: SourceStatus[] }> {
   const fetcher = options.fetcher ?? defaultFetcher;
   const today = options.today ?? todayISO();
   const now = options.now ?? new Date();
   const errors: string[] = [];
+  const sources: SourceStatus[] = [];
   const notices: CatalogNotice[] = [];
   let coverage: CityCoverage[] = [];
+  const credentials = inlabsCredentials();
 
   const runs = await admin.from("concurso_source_runs").select("*");
   if (runs.error) throw runs.error;
   const douRun = runs.data?.find((run) => run.source === "dou");
 
   const douFresh = douRun?.last_run_at && now.getTime() - Date.parse(douRun.last_run_at) < DOU_INTERVAL_MS && douRun.last_date === today;
-  if (!douFresh) {
+  if (douFresh) {
+    sources.push({ source: "dou", status: "ok", detail: "lido nas últimas 6 horas", hint: null });
+  } else {
+    // Começa do último dia lido (inclusive): a edição que ainda não tinha saído é lida agora.
     const start = douRun?.last_date && douRun.last_date < today ? douRun.last_date : addDaysISO(today, -DOU_FIRST_DAYS);
     try {
-      const dou = await fetchDouNotices(fetcher, daysBetween(start, today), today, inlabsCredentials());
+      const dou = await fetchDouNotices(fetcher, daysBetween(start, today), today, credentials);
       notices.push(...dou.notices);
       if (dou.warning) errors.push(dou.warning);
+      const via = dou.via === "inlabs" ? "INLABS" : "Dados Abertos";
+      sources.push(
+        dou.noEdition
+          ? {
+              source: "dou",
+              status: "sem-novidade",
+              detail: "sem edição nos dias lidos (fim de semana, feriado ou a de hoje ainda não saiu)",
+              hint: null,
+            }
+          : {
+              source: "dou",
+              status: "ok",
+              detail: `${plural(dou.notices.length, "edital de abertura", "editais de abertura")} (${via})${dou.warning ? `; ${dou.warning}` : ""}`,
+              hint: null,
+            },
+      );
       const saved = await admin.from("concurso_source_runs").upsert({
         source: "dou",
         last_date: today,
@@ -83,16 +108,40 @@ export async function refreshCatalog(
     } catch (error) {
       if (!(error instanceof SourceError)) throw error;
       errors.push(`Diário Oficial da União: ${error.message}`);
+      sources.push({
+        source: "dou",
+        status: "fora-do-ar",
+        detail: error.message,
+        hint: credentials
+          ? "A próxima busca tenta de novo a partir do último dia lido."
+          : "Com o cadastro grátis no INLABS (INLABS_EMAIL e INLABS_PASSWORD na Vercel), o DOU é lido sem depender dessa página.",
+      });
     }
   }
 
-  try {
-    const qd = await fetchQueridoDiario(fetcher, options.places, addDaysISO(today, -QD_WINDOW_DAYS), today);
-    notices.push(...qd.notices);
-    coverage = qd.coverage;
-  } catch (error) {
-    if (!(error instanceof SourceError)) throw error;
-    errors.push(`Querido Diário: ${error.message}`);
+  if (options.places.length === 0) {
+    sources.push({ source: "querido_diario", status: "nao-lida", detail: "nenhuma cidade no perfil", hint: null });
+  } else {
+    try {
+      const qd = await fetchQueridoDiario(fetcher, options.places, addDaysISO(today, -QD_WINDOW_DAYS), today);
+      notices.push(...qd.notices);
+      coverage = qd.coverage;
+      sources.push({
+        source: "querido_diario",
+        status: "ok",
+        detail: `${plural(qd.notices.length, "concurso aberto", "concursos abertos")} nos diários das cidades (últimos ${QD_WINDOW_DAYS} dias)`,
+        hint: null,
+      });
+    } catch (error) {
+      if (!(error instanceof SourceError)) throw error;
+      errors.push(`Querido Diário: ${error.message}`);
+      sources.push({
+        source: "querido_diario",
+        status: "fora-do-ar",
+        detail: error.message,
+        hint: "A API do Querido Diário oscila: a próxima busca tenta de novo.",
+      });
+    }
   }
 
   let added = 0;
@@ -104,7 +153,7 @@ export async function refreshCatalog(
     if (error) throw error;
     added = data?.length ?? 0;
   }
-  return { added, errors, coverage };
+  return { added, errors, coverage, sources };
 }
 
 /** Marca o início da busca, se a última foi há mais de `intervalMs` (como no caça-vagas). */
@@ -129,7 +178,13 @@ export async function scoreForUser(
   supabase: Client,
   userId: string,
   profileRow: Tables<"concurso_profiles">,
-  options: { today?: string; errors?: string[]; coverage?: CityCoverage[]; catalogUpdated?: boolean } = {},
+  options: {
+    today?: string;
+    errors?: string[];
+    coverage?: CityCoverage[];
+    sources?: SourceStatus[];
+    catalogUpdated?: boolean;
+  } = {},
 ): Promise<ConcursoSearchStats> {
   const today = options.today ?? todayISO();
   const profile = toConcursoSearchProfile(profileRow);
@@ -181,6 +236,7 @@ export async function scoreForUser(
     added,
     errors: options.errors ?? [],
     coverage: options.coverage ?? [],
+    sources: options.sources ?? [],
     catalogUpdated: options.catalogUpdated ?? false,
     finishedAt: new Date().toISOString(),
   };
@@ -202,6 +258,9 @@ export function parseConcursoStats(value: Json | null): ConcursoSearchStats | nu
     added: Number(data.added ?? 0),
     errors: Array.isArray(data.errors) ? data.errors.filter((item): item is string => typeof item === "string") : [],
     coverage: Array.isArray(data.coverage) ? (data.coverage as CityCoverage[]) : [],
+    sources: Array.isArray(data.sources)
+      ? (data.sources as SourceStatus[]).filter((item) => item && typeof item.detail === "string" && typeof item.status === "string")
+      : [],
     catalogUpdated: data.catalogUpdated === true,
     finishedAt: typeof data.finishedAt === "string" ? data.finishedAt : "",
   };

@@ -18,14 +18,17 @@ import { centsToInput, parseBRLToCents, todayISO } from "@/lib/format";
 import { JOB_TYPES, PLATFORMS, PRIORITIES, WORK_MODELS } from "@/lib/options";
 import { STAGES } from "@/lib/stages";
 import { cn } from "@/lib/utils";
+import type { ResumeVersions } from "@/features/resume/queries";
 import { createApplication, updateApplication } from "../actions";
-import { applicationFormSchema, type ApplicationFormValues } from "../schema";
+import { ImportFromLink } from "./import-from-link";
+import { applicationFormSchema, mergeNotes, type ApplicationFormValues } from "../schema";
 
-type Props =
-  | { mode: "create"; defaultValues: ApplicationFormValues; applicationId?: undefined }
-  | { mode: "edit"; defaultValues: ApplicationFormValues; applicationId: string };
+type Props = { defaultValues: ApplicationFormValues; resumeVersions: ResumeVersions } & (
+  | { mode: "create"; applicationId?: undefined }
+  | { mode: "edit"; applicationId: string }
+);
 
-export function ApplicationForm({ mode, defaultValues, applicationId }: Props) {
+export function ApplicationForm({ mode, defaultValues, applicationId, resumeVersions }: Props) {
   // Ids únicos: o Next mantém páginas visitadas no DOM (ocultas), então dois
   // formulários iguais podem coexistir.
   const uid = useId();
@@ -39,7 +42,7 @@ export function ApplicationForm({ mode, defaultValues, applicationId }: Props) {
     setError,
     setValue,
     getValues,
-    formState: { errors, isDirty },
+    formState: { errors, isDirty, isSubmitted },
   } = useForm<ApplicationFormValues>({
     resolver: zodResolver(applicationFormSchema),
     defaultValues,
@@ -80,6 +83,18 @@ export function ApplicationForm({ mode, defaultValues, applicationId }: Props) {
       noValidate
       className="space-y-8"
     >
+      {mode === "create" && (
+        <ImportFromLink
+          disabled={pending}
+          onImported={(values) => {
+            const { notes, ...fields } = values;
+            for (const [field, value] of Object.entries(fields)) {
+              setValue(field as keyof typeof fields, value, { shouldDirty: true, shouldValidate: isSubmitted });
+            }
+            if (notes) setValue("notes", mergeNotes(getValues("notes"), notes), { shouldDirty: true });
+          }}
+        />
+      )}
       <fieldset className="grid gap-5 sm:grid-cols-2" disabled={pending}>
         <legend className="sr-only">Vaga</legend>
         <FormField id={fid("company")} label="Empresa" error={errors.company?.message}>
@@ -264,6 +279,24 @@ export function ApplicationForm({ mode, defaultValues, applicationId }: Props) {
               />
             )}
           />
+        </FormField>
+        <FormField
+          id={fid("resumeVersion")}
+          label="Currículo enviado"
+          optional
+          error={errors.resumeVersion?.message}
+          hint="Qual versão você mandou. O app guarda só o nome, não o arquivo."
+        >
+          <Input
+            {...fieldA11y(fid("resumeVersion"), errors.resumeVersion?.message)}
+            {...register("resumeVersion")}
+            list={fid("resumeVersions")}
+            placeholder={resumeVersions.current ?? "Ex.: currículo de dados, dez/2026"}
+            autoComplete="off"
+          />
+          <datalist id={fid("resumeVersions")}>
+            {[resumeVersions.current, ...resumeVersions.used].map((version) => version && <option key={version} value={version} />)}
+          </datalist>
         </FormField>
         <FormField
           id={fid("notes")}

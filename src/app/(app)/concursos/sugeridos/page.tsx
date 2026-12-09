@@ -9,6 +9,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ConcursoLeadsView } from "@/features/concursos/components/concurso-leads-view";
 import { ConcursoAutoRunner, ConcursoSearchButton } from "@/features/concursos/components/concurso-search-controls";
 import { ConcursosNav } from "@/features/concursos/components/concursos-nav";
+import { PublicInternshipsCard, profileStates } from "@/features/concursos/components/public-internships-card";
+import { SourceStatusList } from "@/features/concursos/components/source-status-list";
 import { getConcursoSearchData } from "@/features/concursos/search/queries";
 import { formatDateTime, todayISO } from "@/lib/format";
 
@@ -54,7 +56,8 @@ async function SuggestedContent() {
             ? `Última busca em ${formatDateTime(stats.finishedAt)}: ${stats.analyzed} ${stats.analyzed === 1 ? "edital olhado" : "editais olhados"}, ${stats.matched} ${stats.matched === 1 ? "combina" : "combinam"} com o perfil.`
             : "Ainda não houve busca com este perfil."}
           {stats && !stats.catalogUpdated && stats.finishedAt && " Os editais vêm da busca diária."}
-          {stats && stats.errors.length > 0 && ` Fonte com problema: ${stats.errors.join("; ")}.`}
+          {/* Buscas antigas não guardam o status por fonte: aí vale a lista de erros. */}
+          {stats && !stats.sources?.length && stats.errors.length > 0 && ` Fonte com problema: ${stats.errors.join("; ")}.`}
         </p>
         <div className="flex gap-2">
           <Button variant="ghost" size="sm" asChild>
@@ -65,7 +68,9 @@ async function SuggestedContent() {
           <ConcursoSearchButton />
         </div>
       </div>
+      {stats?.sources && stats.sources.length > 0 && <SourceStatusList sources={stats.sources} />}
       <ConcursoLeadsView leads={leads} today={todayISO()} />
+      <PublicInternshipsCard states={profileStates(profile)} />
       <p className="text-xs text-muted-foreground">
         O app só leva até o site oficial: a inscrição, o pagamento e os documentos ficam sempre com a banca. Concursos estaduais e de
         cidades fora das fontes você cadastra pelo &quot;Novo concurso&quot; ou pelo &quot;Ler edital&quot;.

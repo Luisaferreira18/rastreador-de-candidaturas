@@ -6,7 +6,7 @@
 
 import type { StageKey } from "@/lib/stages";
 import type { InboxConfidence, InboxKind, InboxSource, InboxStatus } from "@/features/inbox/types";
-import type { JobSource, LeadStatus } from "@/features/job-search/types";
+import type { JobSource, LeadClosedReason, LeadStatus } from "@/features/job-search/types";
 import type { ConcursoStageKey } from "@/lib/concurso-stages";
 import type { DateKind, EducationLevel, Sphere, SubjectStatus } from "@/lib/concurso-options";
 import type { JobType, Platform, Priority, WorkModel } from "@/lib/options";
@@ -165,6 +165,10 @@ type ResumeRow = {
   course: string | null;
   education_status: "cursando" | "concluido" | null;
   graduation_year: number | null;
+  /** Mês da formatura (1 a 12), quando se sabe. */
+  graduation_month: number | null;
+  /** Período ou semestre que a pessoa está cursando. */
+  current_period: number | null;
   /** Total de meses de experiência, ou null se o currículo não permitiu somar. */
   experience_months: number | null;
   city: string | null;
@@ -172,6 +176,18 @@ type ResumeRow = {
   suggested_roles: string[];
   suggested_job_types: JobType[];
   uploaded_at: string;
+};
+
+export type TaskKind = "passo" | "pendencia";
+
+type FormAnswerRow = {
+  id: string;
+  user_id: string;
+  question: string;
+  /** Pode ter {empresa} e {cargo}, trocados na hora de copiar. */
+  answer: string;
+  created_at: string;
+  updated_at: string;
 };
 
 type JobLeadRow = {
@@ -198,6 +214,9 @@ type JobLeadRow = {
   found_at: string;
   resolved_at: string | null;
   logo_url: string | null;
+  closed_at: string | null;
+  closed_reason: LeadClosedReason | null;
+  checked_at: string | null;
 };
 
 export type Database = {
@@ -223,6 +242,8 @@ export type Database = {
           stage: StageKey;
           priority: Priority;
           notes: string | null;
+          /** Versão do currículo enviada (texto). */
+          resume_version: string | null;
           position: number;
           stage_changed_at: string;
           created_at: string;
@@ -244,6 +265,7 @@ export type Database = {
           stage?: StageKey;
           priority?: Priority;
           notes?: string | null;
+          resume_version?: string | null;
           position?: number;
           stage_changed_at?: string;
           created_at?: string;
@@ -265,6 +287,7 @@ export type Database = {
           stage?: StageKey;
           priority?: Priority;
           notes?: string | null;
+          resume_version?: string | null;
           position?: number;
           stage_changed_at?: string;
           created_at?: string;
@@ -319,8 +342,11 @@ export type Database = {
           done: boolean;
           completed_at: string | null;
           created_at: string;
+          /** pendencia: depende da pessoa para a candidatura andar. */
+          kind: TaskKind;
         };
         Insert: {
+          kind?: TaskKind;
           id?: string;
           application_id?: string | null;
           concurso_id?: string | null;
@@ -332,6 +358,7 @@ export type Database = {
           created_at?: string;
         };
         Update: {
+          kind?: TaskKind;
           id?: string;
           application_id?: string | null;
           concurso_id?: string | null;
@@ -364,6 +391,9 @@ export type Database = {
           whatsapp_link_code_hash: string | null;
           whatsapp_link_expires_at: string | null;
           inbox_last_contact_at: string | null;
+          inbox_last_error: string | null;
+          inbox_last_error_at: string | null;
+          inbox_script_version: number | null;
         };
         Insert: {
           user_id?: string;
@@ -455,6 +485,12 @@ export type Database = {
         Row: JobProfileRow;
         Insert: Partial<JobProfileRow> & { roles: string[] };
         Update: Partial<JobProfileRow>;
+        Relationships: [];
+      };
+      form_answers: {
+        Row: FormAnswerRow;
+        Insert: Partial<FormAnswerRow> & Pick<FormAnswerRow, "question" | "answer">;
+        Update: Partial<FormAnswerRow>;
         Relationships: [];
       };
       resumes: {
@@ -570,6 +606,10 @@ export type Database = {
       };
       inbox_touch: {
         Args: { p_token: string };
+        Returns: undefined;
+      };
+      inbox_heartbeat: {
+        Args: { p_token: string; p_error: string | null; p_version: number | null };
         Returns: undefined;
       };
       job_alert_context: {

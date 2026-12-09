@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { getCurrentUser } from "@/features/auth/session";
 import { topPosition } from "@/features/board/board-state";
+import { resumeVersionLabel } from "@/features/resume/resume";
 import { failure, friendlyDbError, success, zodFieldErrors, type ActionResult } from "@/lib/action-result";
 import { revalidateApp } from "@/lib/revalidate";
 import type { StageKey } from "@/lib/stages";
@@ -79,6 +80,32 @@ export async function updateApplication(
 
   revalidateApp();
   return success({ id: data.id });
+}
+
+/** Registra que o currículo enviado nesta candidatura foi o que está no app agora. */
+export async function registerCurrentResume(id: string): Promise<ActionResult> {
+  if (!idSchema.safeParse(id).success) return failure(NOT_FOUND);
+
+  const user = await getCurrentUser();
+  if (!user) return failure(SESSION_EXPIRED);
+
+  const supabase = await createClient();
+  const resume = await supabase.from("resumes").select("file_name, uploaded_at").eq("user_id", user.id).maybeSingle();
+  if (resume.error) return failure(friendlyDbError(resume.error));
+  if (!resume.data) return failure("Não há currículo no app. Escreva a versão enviada em Editar.");
+
+  const { data, error } = await supabase
+    .from("applications")
+    .update({ resume_version: resumeVersionLabel(resume.data) })
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .select("id")
+    .maybeSingle();
+  if (error) return failure(friendlyDbError(error, "Não foi possível registrar o currículo. Tente novamente."));
+  if (!data) return failure(NOT_FOUND);
+
+  revalidateApp();
+  return success();
 }
 
 /**
@@ -195,7 +222,7 @@ export async function duplicateApplication(id: string): Promise<ActionResult<{ i
       salary_cents: source.salary_cents,
       priority: source.priority,
       notes: source.notes,
-      // A cópia começa do zero: sem data de candidatura e na primeira etapa.
+      // A cópia começa do zero: sem data de candidatura, sem currículo enviado e na primeira etapa.
       stage: "quero_candidatar",
       applied_at: null,
       position: topPosition(),

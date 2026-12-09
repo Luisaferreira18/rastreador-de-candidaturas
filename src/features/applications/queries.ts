@@ -104,8 +104,10 @@ export async function getApplicationDetail(id: string): Promise<ApplicationDetai
 export type DashboardData = {
   applications: Pick<Application, "id" | "stage" | "platform" | "applied_at" | "company" | "role_title">[];
   history: Pick<StageHistoryEntry, "application_id" | "to_stage">[];
-  /** Tarefas pendentes com prazo, das candidaturas e dos concursos. */
+  /** Próximos passos com prazo, das candidaturas e dos concursos. */
   tasks: TaskWithParent[];
+  /** O que depende da pessoa, com ou sem prazo, fora das candidaturas encerradas. */
+  pendencias: TaskWithParent[];
   /** Concursos com o cronograma de hoje em diante (agenda do painel). */
   concursos: AgendaConcurso[];
 };
@@ -125,8 +127,9 @@ export async function getDashboardData(): Promise<DashboardData> {
       .select("*")
       .eq("user_id", user.id)
       .eq("done", false)
-      .not("due_date", "is", null)
-      .order("due_date", { ascending: true }),
+      // Próximo passo sem prazo não entra no painel; pendência entra sempre.
+      .or("due_date.not.is.null,kind.eq.pendencia")
+      .order("due_date", { ascending: true, nullsFirst: false }),
     supabase.from("concursos").select("id, organ, role_title, stage").eq("user_id", user.id),
     supabase
       .from("concurso_dates")
@@ -143,7 +146,7 @@ export async function getDashboardData(): Promise<DashboardData> {
 
   const applicationsById = new Map(applicationsResult.data.map((a) => [a.id, a]));
   const concursosById = new Map(concursosResult.data.map((c) => [c.id, c]));
-  const tasks: TaskWithParent[] = tasksResult.data.flatMap((task: Task) => {
+  const withParent: TaskWithParent[] = tasksResult.data.flatMap((task: Task) => {
     const application = task.application_id ? applicationsById.get(task.application_id) : undefined;
     if (application) {
       const parent = { href: `/candidaturas/${application.id}`, name: application.company, dot: getStage(application.stage).dot };
@@ -157,13 +160,20 @@ export async function getDashboardData(): Promise<DashboardData> {
     return [];
   });
 
+  const tasks = withParent.filter((task) => task.kind === "passo");
+  const pendencias = withParent.filter((task) => {
+    if (task.kind !== "pendencia") return false;
+    const stage = task.application_id ? applicationsById.get(task.application_id)?.stage : undefined;
+    return !stage || getStage(stage).kind !== "final";
+  });
+
   const datesByConcurso = Map.groupBy(datesResult.data, (item) => item.concurso_id);
   const concursos: AgendaConcurso[] = concursosResult.data.map((concurso) => ({
     ...concurso,
     dates: datesByConcurso.get(concurso.id) ?? [],
   }));
 
-  return { applications: applicationsResult.data, history: historyResult.data, tasks, concursos };
+  return { applications: applicationsResult.data, history: historyResult.data, tasks, pendencias, concursos };
 }
 
 /** Tudo do usuário para exportar em CSV. */

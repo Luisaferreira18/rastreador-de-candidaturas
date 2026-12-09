@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ApplicationForm } from "@/features/applications/components/application-form";
 import { FormSkeleton } from "@/features/applications/components/form-skeleton";
 import { emptyApplicationFormValues } from "@/features/applications/schema";
+import { getResumeVersions } from "@/features/resume/queries";
 import { todayISO } from "@/lib/format";
 import { isStageKey } from "@/lib/stages";
 
@@ -34,11 +35,12 @@ export default function NewApplicationPage({ searchParams }: PageProps<"/candida
 
 async function NewApplicationForm({ searchParams }: { searchParams: PageProps<"/candidaturas/nova">["searchParams"] }) {
   // ?etapa=... vem do botão "+" de cada coluna do quadro.
-  const { etapa } = await searchParams;
+  const [{ etapa }, resumeVersions] = await Promise.all([searchParams, getResumeVersions()]);
   const stage = isStageKey(etapa) ? etapa : emptyApplicationFormValues.stage;
   return (
     <ApplicationForm
       mode="create"
+      resumeVersions={resumeVersions}
       defaultValues={{
         ...emptyApplicationFormValues,
         stage,

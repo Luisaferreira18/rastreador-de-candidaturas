@@ -58,6 +58,18 @@ back-end, banco relacional com regras de segurança por usuário, login, testes 
   ordenação por coluna. Os filtros ficam na URL, então dá para favoritar uma busca.
 - **Página de detalhe** com todos os dados, observações, **linha do tempo** das etapas (com quanto
   tempo a vaga ficou em cada uma) e **próximos passos** com prazo.
+- **Pendências (Depende de você):** o que a empresa espera da pessoa ("anexar 2 cases em PDF", "dar
+  consentimento LGPD"), com ou sem prazo. Aparecem no painel, no resumo diário e no comando `prazos`
+  do WhatsApp até serem concluídas, e somem quando a candidatura é encerrada.
+- **Importar pelo link:** em **Nova candidatura**, cole o link da vaga (Gupy, Lever ou Greenhouse) e o
+  app preenche empresa, cargo, local, modelo, tipo, bolsa ou salário e requisitos. Veja
+  [Importar pelo link](#importar-pelo-link).
+- **Currículo enviado:** cada candidatura registra qual versão do currículo foi mandada (o nome do
+  arquivo e a data, com um clique, ou um texto livre). O PDF de versões antigas não é guardado.
+- **Respostas prontas:** um banco com o que os formulários sempre perguntam (pretensão salarial,
+  disponibilidade, nível de inglês, "por que essa vaga?", "como soube da vaga?"), com botão de
+  copiar. Na página da candidatura, `{empresa}` e `{cargo}` já saem trocados. Números de CPF e de
+  cartão são recusados, e o app nunca preenche nem envia o formulário.
 - **Criar, editar, duplicar e excluir** (com confirmação).
 - **Automação gratuita** pela **caixa de entrada**: os e-mails das plataformas e das empresas viram
   sugestões ("Nuvem Pay → Entrevista técnica, prazo 23/10"), e as inequívocas (confirmação de
@@ -89,7 +101,7 @@ back-end, banco relacional com regras de segurança por usuário, login, testes 
   **cronograma em .ics** para o Google Agenda ou o calendário do celular.
 - **Dados de exemplo** com um clique e **conta de demonstração** que se restaura sozinha todo dia.
 - **Atalhos de teclado:** `N` nova candidatura, `/` buscar, `Ctrl+K` paleta de comandos, `G` e
-  depois `P`/`Q`/`L`/`C`/`V`/`O` para navegar, `?` mostra todos os atalhos.
+  depois `P`/`Q`/`L`/`C`/`V`/`O`/`R` para navegar, `?` mostra todos os atalhos.
 - **Modo claro e escuro**, avisos leves (toast), estados vazios com ação e layout responsivo: no
   celular o Kanban vira uma lista agrupada por etapa.
 
@@ -149,7 +161,9 @@ auth.users ──┬──< applications ──┬──< stage_history   (preen
   no PostgreSQL**, então nenhuma mudança escapa do histórico, venha do Kanban, do formulário ou de
   outro cliente.
 - **tasks**: próximos passos com prazo opcional, ligados a uma candidatura **ou** a um concurso (uma
-  regra `CHECK` exige exatamente um dos dois). Assim o painel lê todos os prazos de um lugar só.
+  regra `CHECK` exige exatamente um dos dois). Assim o painel lê todos os prazos de um lugar só. A
+  coluna `kind` separa o próximo passo (`passo`) do que depende da pessoa (`pendencia`).
+- **form_answers**: as respostas prontas de cada pessoa (uma por pergunta).
 - **inbox_items**: sugestões vindas de e-mails ou de mensagens coladas (tipo, etapa sugerida,
   empresa, cargo, prazo, trecho da mensagem e o que foi feito com ela).
 - **user_settings**: hash do token pessoal do e-mail e a preferência de aplicar sozinho.
@@ -249,7 +263,8 @@ src/
     applications/           schema (Zod), actions, queries, filtros, CSV, componentes
     board/                  lógica do Kanban (pura e testada) e componentes
     dashboard/              cálculo das métricas e gráficos
-    tasks/                  próximos passos
+    tasks/                  próximos passos e pendências
+    answers/                respostas prontas para formulários
     auth/                   sessão, actions e formulários de login
     demo/                   dados de exemplo e conta demo
     inbox/                  leitor de mensagens (regras), plano de cada sugestão, script do Google
@@ -375,18 +390,49 @@ lugares, e todos viram sugestões na **Caixa de entrada**:
   proposta, aprovação e reprovação;
 - empresa, cargo, plataforma e prazos ("até 25/10", "dia 3 de novembro", "amanhã");
 - a **próxima** etapa, e não a que já passou ("seu case ficou ótimo, vamos marcar a entrevista");
-- alertas de "novas vagas para você" são descartados.
+- alertas de "novas vagas para você" são descartados, e também o que o LinkedIn manda e não fala de uma
+  candidatura sua: convites e conexões, "você está procurando um novo emprego?", "X contratou alguém perto de
+  você", lembrete de vaga salva, aviso de mensagem nova (messaging-digest) e resumos de tendências. Avisos de
+  privacidade e de LGPD dos sistemas de recrutamento ("[CI&T] - Personal Data Privacy") também ficam de fora;
+- uma etapa no assunto ("Vamos marcar uma entrevista?") vale mais que "vi que você se candidatou" no texto, e
+  "Convite para entrevista" com "entrevista técnica por vídeo" no texto é entrevista técnica (a não ser que o
+  texto fale de conversa com o RH);
+- a candidatura certa é achada pela empresa (o nome ou o domínio do remetente, como
+  `convites@fcinterview.fcamara.com.br` → FCamara) e pelo cargo, comparado por palavras e por partes
+  ("Desenvolvedor Python / Analista de dados" bate com "Analista de Dados", não com "Engenheiro de dados"). Se a
+  empresa tem candidaturas mas nenhuma com o cargo da mensagem, o app pergunta em vez de chutar: o campo
+  **Candidatura** fica vazio até você escolher;
+- nome de pessoa nunca vira empresa: quando o e-mail vem de alguém ("Fulana via LinkedIn") e não diz a
+  empresa, a sugestão espera você escolher a candidatura, mesmo com a aplicação automática ligada.
 
 **Automático ou com confirmação:** confirmações de inscrição e reprovações com frase clara são
-aplicadas sozinhas quando o app abre (dá para desligar na Caixa de entrada). O resto aparece como
+aplicadas sozinhas quando o app abre (dá para desligar na Caixa de entrada). Uma confirmação da Gupy, do Lever,
+do Greenhouse ou do Oracle Recruiting **cria a candidatura** em "Candidatura enviada", com a data do e-mail,
+quando não há uma parecida; se a vaga já estava em "Quero me candidatar", ela anda para enviada com essa data. A
+empresa e o cargo vêm do cabeçalho e do rodapé da Gupy ("Enviado por X através da Gupy") e das frases desses
+sistemas ("Thank you for applying to X", "your application for the Y position", "candidatar à vaga Y no X"). O resto aparece como
 sugestão com uma prévia ("Nuvem Pay → Entrevista técnica · próximo passo até 23/10") e é aplicado
 com um clique. A etapa **nunca anda para trás** (um e-mail atrasado não tira a vaga da entrevista)
 e vagas já encerradas não mudam.
+
+**Ignorar em lote:** quando há mais de uma sugestão do mesmo remetente ou do mesmo tipo, o botão **Ignorar**
+vira um menu: "só esta", "as 4 de sugestaovagas@catho.com.br" ou "as 6 do tipo Outro". Endereços que a
+plataforma usa para todas as empresas (`noreply@gupy.io`) contam junto com o nome, para não ignorar a Gupy
+inteira de uma vez.
 
 **Conectar o Gmail:** na Caixa de entrada, clique em **Conectar e-mail** e siga os passos. O app
 gera um script com o seu token pessoal; você cola em [script.google.com](https://script.google.com),
 roda a função `configurar` uma vez e autoriza. O script precisa do endereço publicado (Vercel),
 porque o Google não alcança o `localhost` do seu computador.
+
+**O script por dentro** ([src/features/inbox/apps-script.ts](src/features/inbox/apps-script.ts)): a cada
+rodada ele pergunta ao app o que procurar (`/api/inbox/busca`), então novos remetentes entram sem colar o script
+de novo. A busca cobre as plataformas brasileiras (Gupy, Kenoby, Sólides, InHire, Pandapé, DigAI...) e os sistemas
+de recrutamento internacionais usados aqui (Oracle Recruiting, Taleo, SuccessFactors, Workday, Eightfold, iCIMS,
+Greenhouse, Lever, fcinterview...). Ele lê até 500 conversas por rodada, de 50 em 50, e guarda os 400 últimos ids
+enviados (cada propriedade do Apps Script aceita até 9 KB). No fim de cada rodada avisa o app
+(`/api/inbox/heartbeat`) se deu certo ou qual foi o erro: **Conexões** e a **Caixa de entrada** mostram quando o
+script parou (mais de uma hora sem rodar) ou deu erro, e quando há uma versão nova para colar.
 
 **Custo zero para todo mundo:** cada pessoa conecta o próprio e-mail, e o script roda na conta
 Google dela. Não há serviço pago no caminho. Um botão "Conectar com Google" de um clique exigiria
@@ -395,7 +441,7 @@ que o Google auditasse o app (processo pago) para ler o Gmail de outras pessoas.
 ### Resumo diário por e-mail
 
 O mesmo script do Google manda, todo dia no horário escolhido (padrão: 7h), um resumo para o Gmail
-da própria pessoa: prazos atrasados, de hoje e da semana; o que mudou desde ontem; sugestões
+da própria pessoa: prazos atrasados, de hoje e da semana; as **pendências**; o que mudou desde ontem; sugestões
 esperando na caixa de entrada; vagas em andamento sem novidade há 14 dias ou mais; as **vagas
 novas do caça-vagas**; as **datas dos concursos na semana** (fim das inscrições, boleto, prova...)
 e os **concursos novos sugeridos**; e os números da semana. A prévia aparece na página **Conexões**. O envio usa a cota gratuita de e-mails da própria
@@ -472,9 +518,12 @@ sem IA): cargo 45 pontos, tipo de vaga 20, local e modelo 20, palavras-chave e h
 currículo 15. O
 cargo é comparado sem acentos e com sinônimos em português e inglês ("Dados" = "Data",
 "Desenvolvedor" = "Developer"). Cada ponto vira um motivo na tela. Ficam de fora, em vez de ganhar
-nota baixa: outro tipo de vaga, nível sênior ou de liderança (quando o cargo do perfil não pede),
+nota baixa: outro tipo de vaga, nível pleno, sênior ou de liderança (quando o cargo do perfil não pede; sem o nível
+escrito, "Master" junto de um cargo, arquiteto e consultor contam como sênior),
 outra cidade em vaga presencial ou híbrida, vaga fora do Brasil, inscrições encerradas, banco de
-talentos, jovem aprendiz, títulos com palavras a evitar e formação ou experiência que o currículo não tem (veja
+talentos, jovem aprendiz, anúncios de teste (empresa "Teste", "vaga teste" no título ou nome de pessoa entre
+parênteses, em [src/features/job-search/test-postings.ts](src/features/job-search/test-postings.ts); nenhum dos
+923 títulos reais da amostra cai por engano), títulos com palavras a evitar e formação ou experiência que o currículo não tem (veja
 [Currículo](#currículo)). Remuneração abaixo do mínimo vira aviso e desconta pontos. Só entram vagas com nota a partir de 60, no máximo 30 novas por busca.
 
 **Bolsa, horário e benefícios** (regras em
@@ -500,6 +549,21 @@ As vagas novas aparecem no menu (com o número), na página **Vagas sugeridas**,
 por e-mail** e no comando `vagas` do assistente do WhatsApp. **Adicionar ao quadro** cria a
 candidatura em "Quero me candidatar" com empresa, cargo, link, local, modelo, tipo e a nota.
 **Descartar** tira a vaga da lista para sempre (com desfazer).
+
+**Vagas encerradas** (regras em [src/features/job-search/closing.ts](src/features/job-search/closing.ts)):
+uma vaga pode fechar depois de sugerida. No cron diário (até 60 vagas por pessoa) e ao abrir a página
+(até 15), o app confere as vagas novas que não foram vistas nas últimas 20 horas:
+
+| Fonte | Encerrada quando |
+| --- | --- |
+| Qualquer uma | A data limite de inscrição passou (sem baixar nada) |
+| Gupy | A página da vaga redireciona para a página inicial de carreiras da empresa, ou o status da vaga deixa de ser "published" |
+| Lever e Greenhouse | A API pública da vaga responde 404 |
+
+Na dúvida (rede fora, formato novo, alerta do LinkedIn), a vaga continua aberta. A encerrada não é
+apagada: sai de **Novas**, do número no menu, do resumo diário e do WhatsApp, e fica na aba
+**Encerradas**, com o motivo. Quando várias pessoas receberam a mesma vaga, o cron baixa a página uma
+vez só.
 
 ## Currículo
 
@@ -545,7 +609,21 @@ está escrito com clareza. A leitura do PDF pode errar, e por isso o **Perfil de
 **Corrigir** na linha da formação. Sem currículo, ou sem a situação do curso, a formação não filtra
 nada. Sugestões antigas sem resposta que a formação descarta são apagadas na busca seguinte, se a
 vaga voltar nos resultados (a descrição não fica guardada, então não dá para reavaliar as outras).
-Ainda não é lido o semestre pedido ("a partir do 3º semestre").
+
+**Formatura e período no estágio** (regras em
+[src/features/job-search/internship.ts](src/features/job-search/internship.ts), conferidas contra 230
+estágios reais da Gupy): o currículo guarda também o **mês** da formatura ("previsão de conclusão:
+julho de 2027") e o **período atual** ("7º período"), e os dois podem ser corrigidos em **Corrigir**.
+
+| O estágio diz | O que acontece |
+| --- | --- |
+| "Previsão de formação de, no mínimo, 12 meses", "disponibilidade para estagiar por pelo menos 12 meses" | Sai da lista se a formatura vem antes; sem o mês e dependendo dele, fica com aviso |
+| "Desejável disponibilidade para estagiar por 2 anos" | Fica, com aviso |
+| "Conclusão a partir de 06/2028", "entre janeiro/2028 e janeiro/2029", "entre o 2º semestre de 2027 e o 1º semestre de 2029" | Sai da lista se o mês e o ano da formatura ficam fora (só com o ano, vale a regra da tabela acima) |
+| "A partir do 3º período", "do 4º ao 7º semestre" | Sai da lista se o período atual fica fora; sem o período, nada muda |
+
+Idade ("ter no mínimo 16 anos"), carga horária ("6 horas") e documentos ("certidão de conclusão")
+não contam. Vale só para estágio e para quem está cursando.
 
 **Experiência** (regras em [src/features/job-search/experience.ts](src/features/job-search/experience.ts)):
 o app soma os períodos da seção de experiência do currículo, sem contar duas vezes os que se
@@ -561,16 +639,37 @@ a vaga:
 | "Desejável" | Menos do que isso | Fica, com aviso |
 | "Experiência em Excel" | Qualquer uma | Fica: é comum demais em vaga de entrada |
 
+**Cargo que costuma pedir experiência** (regra `impliedLevelFit` no mesmo arquivo): "Engenheiro de Dados",
+"Cientista de Dados", arquiteto, DevOps e ML sem nível no título perdem 10 pontos, com aviso, quando a
+descrição não diz que a vaga é júnior, de entrada ou para recém-formados. Se a descrição pede pleno ou
+"profissional sênior", perdem 20. Não vale para estágio e trainee, para quem procura pleno ou sênior no
+perfil, nem para quem já soma dois anos de experiência.
+
 Vaga de estágio não é filtrada por experiência. Frases sobre a empresa ("completamos 50 anos de
 experiência no setor") são ignoradas. Na amostra real, só 19 de 527 vagas dizem os anos com número,
 por isso as palavras também contam. Vaga CLT que não diz o nível nem cita experiência forte continua
 aparecendo. Currículos enviados antes dessa leitura ficam sem o total até serem trocados ou
-corrigidos em **Corrigir**.
+corrigidos em **Corrigir**. Enquanto o total não existe, a página **Vagas sugeridas** mostra um aviso com
+um atalho que abre essa correção.
 
 **Privacidade:** nome, e-mail, telefone, endereço e documentos não são lidos nem guardados. O PDF
 fica no bucket privado e pode ser apagado a qualquer momento, junto com o que foi lido dele. PDF
 escaneado (só imagem) não tem texto: o app avisa e pede para exportar de novo pelo Word ou pelo
 Google Docs.
+
+## Importar pelo link
+
+O link colado em **Nova candidatura** é lido na hora, e a pessoa confere antes de salvar:
+
+| Site | O que o app lê |
+| --- | --- |
+| Gupy | A página pública da vaga: tudo, inclusive requisitos e prazo |
+| Lever e Greenhouse | A API pública da vaga. Os requisitos são achados pelo título da seção ("O que buscamos", "Who you are"...) |
+| LinkedIn | **Nada é baixado** (os termos proíbem). Só o cargo e a empresa escritos no próprio link, quando ele tem: `/jobs/view/estagio-em-dados-at-stone-4012345678`. Link só com o número guarda o endereço, e o resto é preenchido à mão |
+
+Requisitos, prazo, horário e benefícios vão para as observações. O que a fonte não informa não é
+inventado: o app avisa quais campos conferir. O servidor só acessa endereços que ele mesmo monta a
+partir do código da vaga, nunca o link colado como veio.
 
 ## Concursos públicos
 
@@ -611,8 +710,15 @@ sempre.
 | Fonte | Como o app lê | Cadastro |
 | --- | --- | --- |
 | **Diário Oficial da União, Seção 3** pelo [INLABS](https://inlabs.in.gov.br) | Baixa o ZIP de XML do dia e separa as matérias do tipo "Edital" que abrem concurso (extratos, homologações e retificações ficam de fora) | **Precisa de conta**, gratuita e pessoal: crie em inlabs.in.gov.br e preencha `INLABS_EMAIL` e `INLABS_PASSWORD` (veja o [.env.example](.env.example)) |
-| **DOU pela página de Dados Abertos** da Imprensa Nacional | O mesmo XML, num ZIP por mês (cerca de 60 MB), atualizado todo dia | Nenhum. É a reserva automática quando o INLABS não está configurado ou está fora do ar |
-| **[Querido Diário](https://queridodiario.ok.org.br)** (Open Knowledge Brasil) | API pública com os diários oficiais das prefeituras. O app busca "concurso público" e "edital" nas cidades dos perfis e aceita só trechos de edital de abertura (nomeações e licitações ficam de fora) | Nenhum |
+| **DOU pela página de Dados Abertos** da Imprensa Nacional | O mesmo XML, num ZIP por mês (cerca de 60 MB), atualizado todo dia | Nenhum. É a reserva automática quando o INLABS não está configurado ou está fora do ar. **Desde a mudança do portal para gov.br/imprensanacional (dez/2026), a página responde 404**: sem o INLABS, o DOU fica sem leitura |
+| **[Querido Diário](https://queridodiario.ok.org.br)** (Open Knowledge Brasil) | API pública com os diários oficiais das prefeituras (`api.queridodiario.org.br`). O app busca "concurso público" e "edital" nas cidades dos perfis e aceita só trechos de edital de abertura (nomeações e licitações ficam de fora) | Nenhum. O `robots.txt` libera busca (`search=yes`) |
+
+**Quando uma fonte falha** ([src/features/concursos/search/http.ts](src/features/concursos/search/http.ts)): cada
+download tenta até 3 vezes (espera 1 s, depois 3 s) quando a fonte não responde a tempo ou devolve um erro
+passageiro (429, 5xx e os 520 a 524 do Cloudflare, comuns no Querido Diário); 404 não tenta de novo. Dia sem
+edição do DOU (fim de semana, feriado, ou a de hoje ainda não saiu) não é erro: a próxima busca recomeça do
+último dia lido, inclusive. **Concursos sugeridos** mostra a situação de cada fonte na última busca (lida, sem
+novidade ou fora do ar) e o que fazer.
 
 **Cobertura do Querido Diário em Minas Gerais** (conferida em 27/10/2026): 55 cidades aparecem na
 lista, mas só 20 têm diários. Estão em dia Betim, Campo Belo, Candeias, Carmo da Cachoeira, Carmo do
@@ -631,11 +737,39 @@ cada cidade da pessoa.
 - **Concursos estaduais e de cidades fora do Querido Diário** entram pelo cadastro manual e pelo
   **Ler edital**.
 
+**Estágio público** ([src/features/concursos/public-internships.ts](src/features/concursos/public-internships.ts)):
+**Concursos sugeridos** mostra onde os órgãos dos estados do perfil publicam as seleções de estagiários. Em Minas há
+páginas oficiais conferidas; nos outros estados, uma pesquisa pronta por órgão. A pessoa copia o link do edital e cola em
+**Ler edital**, que mostra curso, bolsa, período pedido e tempo mínimo (conferido com editais reais do TJMG e do MPMG).
+Nenhuma dessas páginas é lida automaticamente (situação em dez/2026):
+
+| Fonte | Por quê |
+| --- | --- |
+| MPMG | Tem uma página com a lista de editais, mas não achamos termos que tratem de leitura automática (nem `robots.txt`) |
+| TJMG | Um PDF por comarca, sem lista única encontrada; o `robots.txt` libera, mas isso não autoriza o uso dos dados |
+| TRT-3 | Divulga nas notícias; a seleção é pelo CIEE |
+| TCE-MG | Divulga nas notícias, sem lista encontrada |
+| TRE-MG | Responde 403 a acesso automático |
+| Prefeitura de BH e CIEE | As vagas pedem login (gov.br e CPF) |
+
 **Nota de compatibilidade** (regras em [src/features/concursos/search/score.ts](src/features/concursos/search/score.ts),
 sem IA): cargo e área 40 pontos, escolaridade 20, local 20, salário 10, banca preferida 10. Ficam
 de fora, em vez de ganhar nota baixa: inscrições encerradas, esfera fora do perfil, escolaridade
 acima da pessoa e outra cidade ou estado para quem não aceita mudar. Salário abaixo do mínimo vira
 aviso. Só entram editais com nota a partir de 55, no máximo 30 novos por busca.
+
+- **Local do concurso federal:** quando o edital não diz a cidade, o estado vem do nome do órgão
+  ("Universidade Federal de Goiás", "Instituto Federal Goiano", "IFSULDEMINAS", "Universidade Federal
+  Fluminense"). Assim, um técnico de laboratório de um instituto federal de GO ou SP sai da lista de quem é de
+  BH e não aceita mudar. No mesmo estado, sem a cidade, fica com aviso; órgão nacional (CGU, Receita) fica com
+  o aviso "confira a cidade de lotação".
+- **Nível técnico:** cargo que exige curso técnico na área ganha aviso e vale menos na escolaridade para quem
+  informou outra escolaridade.
+- **Área de TI:** "desenvolvimento", "suporte", "redes" e "infraestrutura" só contam com o complemento
+  ("desenvolvimento de sistemas", "suporte técnico"); sozinhos pegavam "Desenvolvimento Infantil".
+- **Cargo lido do edital:** frases do edital não viram cargo ("Professor de Apoio (AEE): atendimento concedido à
+  pessoa candidata que necessite acompanhamento..." fala do atendimento especial na prova). A mesma checagem vale
+  para os cargos já guardados no catálogo, que deixam de gerar sugestão.
 
 **Quando roda:**
 - **Todo dia cedo**, pelo Cron da Vercel (`/api/cron/concursos`, às 6h de Brasília): lê o DOU uma
@@ -683,7 +817,7 @@ Os testes cobrem as partes que mais importam:
   posição padrão no topo), a edição pelo formulário e a lógica do Kanban (mover, reordenar, desfazer).
 - **Métricas:** etapa mais avançada, funil, taxa de resposta, aprovação por etapa, plataformas e
   ritmo semanal, incluindo os casos sem dados.
-- **Resumo diário e WhatsApp:** prazos, novidades, vagas paradas e números do resumo; o e-mail
+- **Resumo diário e WhatsApp:** prazos, pendências, novidades, vagas paradas e números do resumo; o e-mail
   escapa o texto do usuário; os comandos do assistente, a vinculação por código, a empresa
   citada, a mensagem encaminhada que vira sugestão, mensagens repetidas ignoradas, a assinatura da
   Meta e as rotas `/api/report` e `/api/whatsapp/webhook`.
@@ -700,6 +834,10 @@ Os testes cobrem as partes que mais importam:
   cursando", período de formatura, lista de cursos, sugestões antigas apagadas e a correção manual.
   A experiência: os anos pedidos, frases sobre a empresa ignoradas, "experiência sólida" e a soma
   dos períodos do currículo.
+- **Importar pelo link:** os formatos de link, vagas reais das três fontes, vaga encerrada, o LinkedIn
+  sem nenhum acesso e endereços parecidos recusados.
+- **Respostas prontas:** a troca de `{empresa}` e `{cargo}`, as perguntas sugeridas, CPF e cartão
+  recusados (telefone e salário não) e a pergunta repetida.
 - **Monitoramento:** a máscara de dados pessoais, o que é tirado de cada evento e que nada liga sem o `SENTRY_DSN`.
 - **Automação:** o leitor de mensagens (confirmação da Gupy e do LinkedIn, reprovação, teste,
   entrevistas, case, proposta, aprovação, mensagem colada do WhatsApp, alertas de vagas ignorados,
@@ -726,6 +864,13 @@ com variáveis de ambiente falsas (o build não acessa o Supabase).
 Quatro testes com [Playwright](https://playwright.dev), em [e2e/demo.spec.ts](e2e/demo.spec.ts),
 usando a conta demo num navegador de verdade: entrar pela demonstração, criar uma candidatura,
 arrastar um card no Kanban (e conferir depois de recarregar) e baixar o CSV.
+
+Outros testes criam uma conta comum a cada rodada: [vagas.spec.ts](e2e/vagas.spec.ts) (vagas
+encerradas e correção do currículo), [caixa-de-entrada.spec.ts](e2e/caixa-de-entrada.spec.ts)
+(escolher a candidatura, ignorar em lote e script parado) e
+[candidatura.spec.ts](e2e/candidatura.spec.ts) (pendências, respostas prontas, importar
+pelo link e currículo enviado). Eles guardam prints em
+`test-results/prints`, que o CI publica no artefato `relatorio-playwright`.
 
 **Nunca usam o banco de produção.** Rodam contra um **Supabase local**, que a
 [CLI](https://supabase.com/docs/guides/local-development) sobe no Docker com as migrations do
@@ -825,9 +970,11 @@ Notas no modo celular (Lighthouse 13.6, com a limitação padrão de rede e de p
 - **Currículo lido por regras, sem IA:** grátis, explicável e funciona na demo e no CI sem nenhuma
   chave. Uma IA entenderia currículos mais variados, mas precisaria de uma chave paga e mandaria o
   texto do currículo para fora. A leitura fica numa função só (`extractResume`), fácil de trocar.
-- Ideias para o futuro: lembretes por e-mail dos prazos, guardar qual versão do currículo foi
-  enviada para cada vaga, currículo em Word (.docx), contatos de recrutadores e importação de vagas
-  por link.
+- **Versão do currículo como texto**, e não como arquivo: o app guarda um PDF por pessoa, e trocar o
+  currículo apaga o anterior. Guardar cada PDF pediria uma tabela de versões, limite de espaço e uma
+  forma de apagar os antigos.
+- Ideias para o futuro: lembretes por e-mail dos prazos, guardar o PDF de cada versão do currículo,
+  currículo em Word (.docx) e contatos de recrutadores.
 
 ## Licença
 

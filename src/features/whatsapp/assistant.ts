@@ -13,7 +13,7 @@ import { companyKey } from "@/features/inbox/plan";
 import { normalize, parseMessage } from "@/features/inbox/parser";
 import { KIND_INFO, type InboxKind, type ParsedMessage } from "@/features/inbox/types";
 import { buildDailyReport, type ReportConcursoLead, type ReportLead, type ReportSnapshot } from "@/features/report/build";
-import { concursoLeadLines, leadLines, renderReportText } from "@/features/report/render";
+import { concursoLeadLines, leadLines, pendenciaLine, renderReportText } from "@/features/report/render";
 import { diffDaysISO, formatDate, formatRelativeDay, timestampToISODate } from "@/lib/format";
 import { STAGES, getStage, isActiveStage } from "@/lib/stages";
 import { extractLinkCode, hashLinkCode } from "./link-code";
@@ -96,6 +96,7 @@ function deadlinesText(snapshot: ReportSnapshot, ctx: AssistantContext): string 
   if (report.overdue.length) parts.push("*Atrasados*", ...report.overdue.map(line), "");
   if (report.dueToday.length) parts.push("*Hoje*", ...report.dueToday.map(line), "");
   if (report.dueSoon.length) parts.push("*Próximos 7 dias*", ...report.dueSoon.map(line), "");
+  if (report.pendencias.length) parts.push("*Depende de você*", ...report.pendencias.map((item) => pendenciaLine(item, ctx.today)), "");
   if (report.concursoDeadlines.length) {
     parts.push("*Concursos nesta semana*", ...report.concursoDeadlines.map((item) => agendaLine(item, ctx.today)), "");
   }
@@ -179,7 +180,7 @@ function companyText(application: ReportSnapshot["applications"][number], snapsh
     `*${application.company}* · ${application.role_title}`,
     `Etapa: ${getStage(application.stage).label} (${days === 0 ? "desde hoje" : `há ${days} ${days === 1 ? "dia" : "dias"}`})`,
     nextTask
-      ? `Próximo passo: ${nextTask.title}${nextTask.due_date ? ` (${formatRelativeDay(nextTask.due_date, ctx.today)}, ${formatDate(nextTask.due_date)})` : ""}`
+      ? `${nextTask.kind === "pendencia" ? "Depende de você" : "Próximo passo"}: ${nextTask.title}${nextTask.due_date ? ` (${formatRelativeDay(nextTask.due_date, ctx.today)}, ${formatDate(nextTask.due_date)})` : ""}`
       : "Sem próximos passos anotados.",
     application.applied_at ? `Candidatura enviada em ${formatDate(application.applied_at)}` : "Ainda não se candidatou.",
     `${ctx.appUrl}/candidaturas/${application.id}`,

@@ -36,6 +36,10 @@ export type ResumeExtraction = {
   course: string | null;
   educationStatus: EducationStatus | null;
   graduationYear: number | null;
+  /** Mês da formatura (1 a 12), quando o currículo diz ("07/2027", "julho de 2027"). */
+  graduationMonth: number | null;
+  /** Período ou semestre atual ("7º período"), só para quem está cursando. */
+  currentPeriod: number | null;
   /** Meses de experiência somados, ou null se o currículo não permitiu somar. */
   experienceMonths: number | null;
   city: string | null;
@@ -284,6 +288,27 @@ export function educationStatus(
   return { status: null, graduationYear: null };
 }
 
+const MONTH_PREFIXES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+/**
+ * Mês da formatura, junto do ano já lido: "07/2027", "jul/2027", "julho de 2027".
+ * Num intervalo ("02/2023 - 07/2027"), vale a data com o ano da formatura.
+ */
+export function graduationMonth(context: string, graduationYear: number | null): number | null {
+  if (graduationYear === null) return null;
+  const numeric = new RegExp(`(?<![\\d.,/])(0?[1-9]|1[0-2])\\s*[/.-]\\s*${graduationYear}(?!\\d)`).exec(context);
+  if (numeric) return Number(numeric[1]);
+  const named = new RegExp(`\\b(${MONTH_PREFIXES.join("|")})[a-z]*\\.?\\s*(?:de|/)?\\s*${graduationYear}(?!\\d)`).exec(context);
+  return named ? MONTH_PREFIXES.indexOf(named[1]) + 1 : null;
+}
+
+/** Período atual: "cursando o 7º período", "5º semestre". */
+export function currentPeriod(context: string): number | null {
+  const match = /(?<![\d/])(\d{1,2})\s*[oº°ª]?\s*(?:semestre|periodo)\b/.exec(context);
+  const value = match ? Number(match[1]) : null;
+  return value !== null && value >= 1 && value <= 20 ? value : null;
+}
+
 // ---------------------------------------------------------------------------
 // Experiência (só o total: empresas e cargos não são guardados)
 // ---------------------------------------------------------------------------
@@ -454,6 +479,8 @@ export function extractResume(text: string, currentYear: number): ResumeExtracti
     course: course?.course.name ?? null,
     educationStatus: education.status,
     graduationYear: education.graduationYear,
+    graduationMonth: course ? graduationMonth(course.context, education.graduationYear) : null,
+    currentPeriod: course && education.status === "cursando" ? currentPeriod(course.context) : null,
     experienceMonths: findExperienceMonths(text, currentYear),
     city,
     state,

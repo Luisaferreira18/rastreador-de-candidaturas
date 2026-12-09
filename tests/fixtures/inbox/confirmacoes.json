@@ -1,0 +1,45 @@
+{
+  "origem": "Confirmações de inscrição no formato de cada plataforma. A da Gupy segue o texto real dos e-mails da Gupy recebidos em nov/2026 (cabeçalho \"# Empresa ## código - cargo\"); as outras foram reconstruídas a partir dos modelos dessas plataformas. Nomes de pessoas trocados.",
+  "emails": [
+    {
+      "plataforma": "gupy",
+      "from": "Certsys <no-reply@gupy.com.br>",
+      "subject": "Candidatura recebida com sucesso!",
+      "date": "2026-11-07T18:11:23.000Z",
+      "body": " Candidatura recebida com sucesso!\n\n| | # Certsys ## 12847321 - ADMINISTRADOR DE DADOS - POWERDESIGNER |\n\nNova mensagem referente à vaga ADMINISTRADOR DE DADOS - POWERDESIGNER:\n\nOlá, Ana!\n\nRecebemos sua candidatura para a vaga *ADMINISTRADOR DE DADOS - POWERDESIGNER*. Agora é só acompanhar as próximas etapas pela plataforma.\n\nEnviado por Certsys através da Gupy",
+      "esperado": { "company": "Certsys", "roleTitle": "ADMINISTRADOR DE DADOS - POWERDESIGNER" }
+    },
+    {
+      "plataforma": "gupy sem o nome da empresa no remetente (o caso que ficou fora do quadro)",
+      "from": "no-reply@gupy.com.br",
+      "subject": "Candidatura recebida com sucesso!",
+      "date": "2026-11-07T18:11:23.000Z",
+      "body": " Candidatura recebida com sucesso!\n\nOlá, Ana!\n\nRecebemos sua candidatura para a Vaga *ADMINISTRADOR DE DADOS - POWERDESIGNER*. Agora é só acompanhar as próximas etapas pela plataforma.\n\nEnviado por Certsys através da Gupy\nVocê está recebendo esse e-mail por estar inscrito em uma vaga na plataforma da Gupy.",
+      "esperado": { "company": "Certsys", "roleTitle": "ADMINISTRADOR DE DADOS - POWERDESIGNER" }
+    },
+    {
+      "plataforma": "lever",
+      "from": "CI&T <no-reply@hire.lever.co>",
+      "subject": "Thank you for your application to CI&T",
+      "date": "2026-11-20T14:02:00.000Z",
+      "body": "Hi Ana,\n\nThank you for applying to CI&T! We have received your application for the Data Analyst Jr position and our team will review it.\n\nBest,\nCI&T Talent Acquisition",
+      "esperado": { "company": "CI&T", "roleTitle": "Data Analyst Jr" }
+    },
+    {
+      "plataforma": "greenhouse",
+      "from": "Stone <no-reply@us.greenhouse-mail.io>",
+      "subject": "Obrigado por se candidatar à Stone",
+      "date": "2026-11-21T09:30:00.000Z",
+      "body": "Olá, Ana,\n\nObrigado pelo seu interesse na Stone! Recebemos sua candidatura para a posição de Estágio em Dados e vamos analisá-la com cuidado.\n\nAtenciosamente,\nTime de Pessoas da Stone",
+      "esperado": { "company": "Stone", "roleTitle": "Estágio em Dados" }
+    },
+    {
+      "plataforma": "oracle",
+      "from": "Banco Exemplo <notifications@ekfx.fa.us2.oraclecloud.com>",
+      "subject": "Confirmação de candidatura: Analista de Sistemas Júnior",
+      "date": "2026-11-22T11:00:00.000Z",
+      "body": "Olá, Ana,\n\nObrigado por se candidatar à vaga Analista de Sistemas Júnior (ID 25000123) no Banco Exemplo. Sua candidatura foi recebida com sucesso.\n\nEquipe de Recrutamento Banco Exemplo",
+      "esperado": { "company": "Banco Exemplo", "roleTitle": "Analista de Sistemas Júnior" }
+    }
+  ]
+}

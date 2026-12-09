@@ -84,6 +84,18 @@ export function createFakeSupabase(responses: Partial<Record<`${string}.${Operat
         call.filters.push([`${column} not ${operator}`, value]);
         return builder;
       },
+      is(column: string, value: unknown) {
+        call.filters.push([`${column} is`, value]);
+        return builder;
+      },
+      lt(column: string, value: unknown) {
+        call.filters.push([`${column}<`, value]);
+        return builder;
+      },
+      or(expression: string) {
+        call.filters.push(["or", expression]);
+        return builder;
+      },
       order() {
         return builder;
       },

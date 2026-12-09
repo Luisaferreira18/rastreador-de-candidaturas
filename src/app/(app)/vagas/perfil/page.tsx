@@ -13,7 +13,7 @@ import { getResume } from "@/features/resume/queries";
 
 export const metadata: Metadata = { title: "Perfil de busca" };
 
-export default function JobProfilePage() {
+export default function JobProfilePage({ searchParams }: PageProps<"/vagas/perfil">) {
   return (
     <div className="w-full max-w-3xl px-4 py-6 sm:px-6">
       <Button variant="ghost" size="sm" asChild className="mb-4 -ml-2 text-muted-foreground">
@@ -27,20 +27,22 @@ export default function JobProfilePage() {
         className="mb-8"
       />
       <Suspense fallback={<FormSkeleton />}>
-        <ProfileForm />
+        <ProfileForm searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function ProfileForm() {
-  const [user, profile, resume] = await Promise.all([requireUser(), getJobProfile(), getResume()]);
+async function ProfileForm({ searchParams }: { searchParams: PageProps<"/vagas/perfil">["searchParams"] }) {
+  const [user, profile, resume, { corrigir }] = await Promise.all([requireUser(), getJobProfile(), getResume(), searchParams]);
   return (
     <JobProfileForm
       isNew={!profile}
       defaultValues={profile ? toJobProfileFormValues(profile) : emptyJobProfileFormValues}
       resume={resume}
       isDemo={user.isDemo}
+      // Atalho da página de vagas: "/vagas/perfil?corrigir=formacao" já abre a correção.
+      openEducation={corrigir === "formacao"}
     />
   );
 }

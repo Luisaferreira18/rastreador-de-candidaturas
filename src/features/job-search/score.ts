@@ -16,7 +16,9 @@ import { jobTypeLabel, workModelLabel, type JobType } from "@/lib/options";
 import { findCities, findUFs, findUFsInTitle, isBrazilLocation } from "./brazil";
 import { detectSeniority, type Seniority } from "./classify";
 import { educationFit } from "./education";
-import { experienceFit } from "./experience";
+import { experienceFit, impliedLevelFit } from "./experience";
+import { internshipFit } from "./internship";
+import { testPostingReason } from "./test-postings";
 import { containsTerm, coreTerms, fold } from "./text";
 import type { JobMatch, ScrapedJob, SearchProfile } from "./types";
 
@@ -144,6 +146,8 @@ export function scoreJob(job: ScrapedJob, profile: SearchProfile, today: string)
   const avoided = profile.excludedWords.find((word) => containsTerm(foldedTitle, word));
   if (avoided) return excluded(`Título com "${avoided}"`);
   if (job.otherType) return excluded(job.otherType);
+  const testPosting = testPostingReason(job);
+  if (testPosting) return excluded(testPosting);
 
   // Cargo
   const role = roleMatch(title, profile.roles);
@@ -160,9 +164,10 @@ export function scoreJob(job: ScrapedJob, profile: SearchProfile, today: string)
     if (earlyCareerOnly) return excluded("Não diz que é estágio ou trainee");
     typeScore = 0.5;
   }
-  if (!job.jobType || !EARLY_CAREER.includes(job.jobType)) {
+  const early = job.jobType !== null && EARLY_CAREER.includes(job.jobType);
+  const wanted = new Set(profile.roles.map(detectSeniority));
+  if (!early) {
     const level = detectSeniority(title);
-    const wanted = new Set(profile.roles.map(detectSeniority));
     if (level && level !== "junior" && !wanted.has(level)) return excluded(`Vaga de nível ${LEVEL_LABEL[level]}`);
   }
 
@@ -178,6 +183,15 @@ export function scoreJob(job: ScrapedJob, profile: SearchProfile, today: string)
   if (education.excluded) return excluded(education.excluded);
   const experience = experienceFit(haystack, job.jobType, profile.resumeExperience);
   if (experience.excluded) return excluded(experience.excluded);
+  // Estágio: tempo até a formatura, mês da formatura e período.
+  const internship = internshipFit(haystack, job.jobType, profile.resumeEducation, today);
+  if (internship.excluded) return excluded(internship.excluded);
+  // "Engenheiro de Dados" sem nível: a descrição diz se é para quem está começando.
+  const impliedLevel = impliedLevelFit(foldedTitle, haystack, {
+    early,
+    wantsExperienced: wanted.has("pleno") || wanted.has("senior") || wanted.has("lideranca"),
+    experience: profile.resumeExperience,
+  });
 
   const foundKeywords = profile.keywords.filter((keyword) => mentionsSkill(haystack, keyword));
   const typed = new Set(profile.keywords.map((keyword) => fold(keyword.trim())));
@@ -190,7 +204,8 @@ export function scoreJob(job: ScrapedJob, profile: SearchProfile, today: string)
   // Remuneração (só quando a fonte informa)
   const lowSalary =
     job.salaryCents !== null && profile.minSalaryCents !== null && job.salaryCents < profile.minSalaryCents;
-  const penalty = (lowSalary ? LOW_SALARY_PENALTY : 0) + (education.otherCourse ? OTHER_COURSE_PENALTY : 0);
+  const penalty =
+    (lowSalary ? LOW_SALARY_PENALTY : 0) + (education.otherCourse ? OTHER_COURSE_PENALTY : 0) + impliedLevel.penalty;
 
   const reasons = [
     role.fraction === 1 ? `Cargo: ${role.role}` : `Cargo parecido: ${role.role}`,
@@ -204,6 +219,8 @@ export function scoreJob(job: ScrapedJob, profile: SearchProfile, today: string)
     ...languageWarnings(haystack, profile.resumeLanguages),
     ...education.warnings,
     ...experience.warnings,
+    ...internship.warnings,
+    ...(impliedLevel.warning ? [impliedLevel.warning] : []),
   ];
 
   const total = WEIGHTS.role + WEIGHTS.type + WEIGHTS.place + (termCount > 0 ? WEIGHTS.keywords : 0);

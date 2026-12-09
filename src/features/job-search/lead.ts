@@ -1,7 +1,7 @@
 import { topPosition } from "@/features/board/board-state";
 import type { JobType } from "@/lib/options";
 import type { Tables, TablesInsert } from "@/types/database";
-import { SOURCE_LABELS } from "./types";
+import { SOURCE_LABELS, type LeadClosedReason } from "./types";
 
 export type JobLead = Tables<"job_leads">;
 
@@ -45,4 +45,9 @@ export function scoreTone(score: number): "alta" | "boa" | "media" {
   if (score >= 85) return "alta";
   if (score >= 70) return "boa";
   return "media";
+}
+
+/** Texto curto para a vaga encerrada. */
+export function closedLabel(reason: LeadClosedReason | null): string {
+  return reason === "prazo" ? "Encerrada: o prazo de inscrição passou" : "Encerrada: a vaga saiu do ar";
 }

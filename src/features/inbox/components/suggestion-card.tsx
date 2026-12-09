@@ -1,11 +1,12 @@
 "use client";
 
-import { ClipboardPaste, Loader2, Mail } from "lucide-react";
+import { ChevronDown, ClipboardPaste, Loader2, Mail } from "lucide-react";
 import { useId, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { StageDot } from "@/components/stage-badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -13,27 +14,37 @@ import { formatDateTime } from "@/lib/format";
 import { STAGES, getStage, type StageKey } from "@/lib/stages";
 import { cn } from "@/lib/utils";
 import type { Tables } from "@/types/database";
-import { applyInboxItem, ignoreInboxItem } from "../actions";
-import { matchApplication, planInboxItem, type PlanApplication } from "../plan";
+import { applyInboxItem, ignoreInboxItem, ignoreSimilarInboxItems } from "../actions";
+import type { BatchBy } from "../batch";
+import { parseSender } from "../parser";
+import { findApplication, planInboxItem, type PlanApplication } from "../plan";
 import { KIND_INFO } from "../types";
 
 const KEEP = "manter";
 const NEW = "nova";
+/** Nenhuma escolhida ainda. */
+const CHOOSE = "";
 
 /** Uma sugestão da caixa de entrada: confira, ajuste se precisar e aplique. */
 export function SuggestionCard({
   item,
   applications,
+  similar = { remetente: 1, tipo: 1 },
 }: {
   item: Tables<"inbox_items">;
   applications: PlanApplication[];
+  /** Quantas sugestões pendentes há do mesmo remetente e do mesmo tipo (incluindo esta). */
+  similar?: Record<BatchBy, number>;
 }) {
   const uid = useId();
   const matched = useMemo(
-    () => matchApplication(item.company, item.role_title, applications),
-    [item.company, item.role_title, applications],
+    () => findApplication(item.company, item.role_title, applications, parseSender(item.sender).domain),
+    [item.company, item.role_title, item.sender, applications],
   );
-  const [applicationId, setApplicationId] = useState<string>(matched?.id ?? NEW);
+  // Na dúvida entre candidaturas da mesma empresa, o campo começa vazio: a pessoa escolhe.
+  const [applicationId, setApplicationId] = useState<string>(
+    matched.application?.id ?? (matched.ambiguous ? CHOOSE : NEW),
+  );
   const [stage, setStage] = useState<string>(item.suggested_stage ?? KEEP);
   const [company, setCompany] = useState(item.company ?? "");
   const [roleTitle, setRoleTitle] = useState(item.role_title ?? "");
@@ -43,7 +54,7 @@ export function SuggestionCard({
   const [pending, startTransition] = useTransition();
 
   const overrides = {
-    applicationId,
+    applicationId: applicationId === CHOOSE ? undefined : applicationId,
     stage: stage === KEEP ? null : (stage as StageKey),
     company: company.trim() || undefined,
     roleTitle: roleTitle.trim() || undefined,
@@ -79,6 +90,16 @@ export function SuggestionCard({
       else toast.error(result.error);
     });
   }
+
+  function handleIgnoreSimilar(by: BatchBy) {
+    startTransition(async () => {
+      const result = await ignoreSimilarInboxItems(item.id, by);
+      if (result.ok) toast.success(result.data.count === 1 ? "1 sugestão ignorada." : `${result.data.count} sugestões ignoradas.`);
+      else toast.error(result.error);
+    });
+  }
+
+  const senderLabel = parseSender(item.sender).email;
 
   return (
     <Card className={cn("gap-0 p-0 transition-opacity", pending && "opacity-60")}>
@@ -129,7 +150,7 @@ export function SuggestionCard({
               size="sm"
               className="w-full min-w-0 overflow-hidden [&_[data-slot=select-value]]:min-w-0 [&_[data-slot=select-value]]:truncate"
             >
-              <SelectValue />
+              <SelectValue placeholder="Escolha a candidatura" />
             </SelectTrigger>
             <SelectContent position="popper" className="max-h-72">
               <SelectItem value={NEW}>+ Nova candidatura</SelectItem>
@@ -235,9 +256,34 @@ export function SuggestionCard({
           {preview}
         </p>
         <div className="flex gap-2 sm:shrink-0">
-          <Button variant="ghost" size="sm" onClick={handleIgnore} disabled={pending}>
-            Ignorar
-          </Button>
+          {similar.remetente > 1 || similar.tipo > 1 ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" disabled={pending}>
+                  Ignorar <ChevronDown />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-72">
+                <DropdownMenuItem onSelect={handleIgnore}>Ignorar só esta</DropdownMenuItem>
+                {similar.remetente > 1 && senderLabel && (
+                  <DropdownMenuItem onSelect={() => handleIgnoreSimilar("remetente")}>
+                    <span className="min-w-0">
+                      Ignorar as {similar.remetente} de <span className="font-medium break-all">{senderLabel}</span>
+                    </span>
+                  </DropdownMenuItem>
+                )}
+                {similar.tipo > 1 && (
+                  <DropdownMenuItem onSelect={() => handleIgnoreSimilar("tipo")}>
+                    Ignorar as {similar.tipo} do tipo &ldquo;{kind.label}&rdquo;
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <Button variant="ghost" size="sm" onClick={handleIgnore} disabled={pending}>
+              Ignorar
+            </Button>
+          )}
           <Button size="sm" onClick={handleApply} disabled={pending || plan.action === "nada"}>
             {pending && <Loader2 className="animate-spin" />}
             Aplicar

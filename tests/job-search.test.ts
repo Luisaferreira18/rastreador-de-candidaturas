@@ -114,6 +114,27 @@ describe("tipo, nível e modelo pelo texto", () => {
     expect(detectWorkModel("Brazil (Remote)")).toBe("remoto");
     expect(detectWorkModel("Curitiba | On-site")).toBe("presencial");
   });
+
+  it("reconhece nível implícito: Master, arquiteto, consultor e tech lead (títulos reais da CI&T)", () => {
+    expect(detectSeniority("[Job - 30900] Master Data Developer")).toBe("senior");
+    expect(detectSeniority("Arquiteto(a) de Dados - Consultor(a)")).toBe("senior");
+    expect(detectSeniority("Solutions Architect")).toBe("senior");
+    expect(detectSeniority("Consultora SAP")).toBe("senior");
+    expect(detectSeniority("TechLead Java")).toBe("lideranca");
+    expect(detectSeniority("Software Engineer II")).toBe("pleno");
+  });
+
+  it("não confunde a área com o nível, e o nível escrito vence", () => {
+    expect(detectSeniority("Estágio em Consultoria de Dados")).toBeNull();
+    expect(detectSeniority("Analista de Master Data")).toBeNull();
+    expect(detectSeniority("Scrum Master")).toBeNull();
+    expect(detectSeniority("Armazenista - Master Rua Maranhão")).toBeNull();
+    expect(detectSeniority("Orientador Educacional - Colégio Master Alvorada")).toBeNull();
+    expect(detectSeniority("Desenvolvedor Java Master")).toBe("senior");
+    expect(detectSeniority("Estágio em Arquitetura de Software")).toBeNull();
+    expect(detectSeniority("Arquiteto de Soluções Júnior")).toBe("junior");
+    expect(detectSeniority("Consultor Jr. de Dados")).toBe("junior");
+  });
 });
 
 describe("local das vagas", () => {
@@ -655,6 +676,9 @@ describe("perfil e candidatura", () => {
       found_at: "2026-10-20T09:00:00Z",
       resolved_at: null,
       logo_url: "https://attachments.gupy.io/vertem.png",
+      closed_at: null,
+      closed_reason: null,
+      checked_at: null,
     } satisfies JobLead;
     expect(leadToApplication(lead, ["estagio"])).toMatchObject({
       company: "Vertem",

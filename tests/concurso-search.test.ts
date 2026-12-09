@@ -254,7 +254,12 @@ describe("nota dos concursos", () => {
     );
     expect(match).toMatchObject({
       excluded: false,
-      warnings: [`Salário de ${formatCurrencyCompact(300_000)}: abaixo do seu mínimo`, "Inscrições terminam em 3 dias"],
+      // Concurso federal nacional, para quem não aceita mudar: confira onde é a lotação.
+      warnings: [
+        "Federal: confira a cidade de lotação no edital",
+        `Salário de ${formatCurrencyCompact(300_000)}: abaixo do seu mínimo`,
+        "Inscrições terminam em 3 dias",
+      ],
     });
   });
 });

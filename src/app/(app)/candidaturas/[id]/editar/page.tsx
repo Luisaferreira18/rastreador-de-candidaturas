@@ -10,6 +10,7 @@ import { ApplicationForm } from "@/features/applications/components/application-
 import { FormSkeleton } from "@/features/applications/components/form-skeleton";
 import { getApplicationDetail } from "@/features/applications/queries";
 import { toApplicationFormValues } from "@/features/applications/schema";
+import { getResumeVersions } from "@/features/resume/queries";
 
 export const metadata: Metadata = { title: "Editar candidatura" };
 
@@ -33,7 +34,7 @@ export default function EditApplicationPage({ params }: PageProps<"/candidaturas
 
 async function EditApplication({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const detail = await getApplicationDetail(id);
+  const [detail, resumeVersions] = await Promise.all([getApplicationDetail(id), getResumeVersions()]);
   if (!detail) notFound();
   const { application } = detail;
 
@@ -49,7 +50,12 @@ async function EditApplication({ params }: { params: Promise<{ id: string }> }) 
         description={`${application.company} · ${application.role_title}`}
         className="mb-8"
       />
-      <ApplicationForm mode="edit" applicationId={application.id} defaultValues={toApplicationFormValues(application)} />
+      <ApplicationForm
+        mode="edit"
+        applicationId={application.id}
+        defaultValues={toApplicationFormValues(application)}
+        resumeVersions={resumeVersions}
+      />
     </>
   );
 }
