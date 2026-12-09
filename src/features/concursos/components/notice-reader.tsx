@@ -13,6 +13,7 @@ import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { readingToFormValues, type NoticeReadResponse } from "../notice-form";
 import { formatTime } from "../schedule";
+import { monthLabel, type InternshipRequirements } from "@/features/job-search/internship";
 import { ConcursoForm } from "./concurso-form";
 
 type Mode = "texto" | "link";
@@ -23,6 +24,18 @@ const MODES = [
   { value: "link" as const, label: "Link do edital", icon: <Link2 className="size-3.5" /> },
 ];
 const OTHER_ROLE = "outro";
+
+function periodLabel({ minPeriod, maxPeriod }: InternshipRequirements): string | null {
+  if (minPeriod !== null && maxPeriod !== null) return `Do ${minPeriod}º ao ${maxPeriod}º`;
+  if (minPeriod !== null) return `A partir do ${minPeriod}º`;
+  return maxPeriod !== null ? `Até o ${maxPeriod}º` : null;
+}
+
+function graduationLabel({ graduationFrom, graduationTo }: InternshipRequirements): string | null {
+  if (graduationFrom && graduationTo) return `Entre ${monthLabel(graduationFrom)} e ${monthLabel(graduationTo)}`;
+  if (graduationFrom) return `A partir de ${monthLabel(graduationFrom)}`;
+  return graduationTo ? `Até ${monthLabel(graduationTo)}` : null;
+}
 
 function Found({ label, value }: { label: string; value: React.ReactNode | null }) {
   const found = value !== null && value !== "" && value !== false;
@@ -167,7 +180,7 @@ export function NoticeReader({ today }: { today: string }) {
           <Found label="Esfera" value={reading.sphere && sphereLabel(reading.sphere)} />
           <Found label="Escolaridade" value={education && educationLabel(education)} />
           <Found
-            label="Salário"
+            label={reading.internship ? "Bolsa" : "Salário"}
             value={reading.salaries.length > 0 ? reading.salaries.map((cents) => formatCurrency(cents)).join(", ") : null}
           />
           <Found
@@ -183,6 +196,27 @@ export function NoticeReader({ today }: { today: string }) {
           <Found label="Link de inscrição" value={reading.registrationUrl} />
           <Found label="Cargos" value={reading.roles.length > 0 ? `${reading.roles.length}` : null} />
         </ul>
+
+        {reading.internship && (
+          <div className="space-y-1.5 rounded-lg border bg-muted/20 p-3">
+            <p className="text-xs font-medium text-muted-foreground">Requisitos do estágio</p>
+            <ul className="grid gap-1.5 sm:grid-cols-2">
+              <Found label="Período" value={periodLabel(reading.internship)} />
+              <Found
+                label="Tempo até a formatura"
+                value={
+                  reading.internship.minMonths !== null
+                    ? `No mínimo ${reading.internship.minMonths} meses${reading.internship.minMonthsSoft ? " (desejável)" : ""}`
+                    : null
+                }
+              />
+              <Found label="Formatura" value={graduationLabel(reading.internship)} />
+            </ul>
+            <p className="text-xs text-muted-foreground">
+              Compare com o seu período e o mês de formatura. Nas vagas sugeridas, essa conferência é automática.
+            </p>
+          </div>
+        )}
 
         {reading.dates.length > 0 ? (
           <div className="space-y-1.5">

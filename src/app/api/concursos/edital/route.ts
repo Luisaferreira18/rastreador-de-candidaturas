@@ -65,7 +65,8 @@ export async function POST(request: Request) {
   return reply({
     status: "ok",
     reading,
-    educationByRole: reading.roles.map((role) => findEducation(text, role)),
+    // Estágio de graduação é para quem ainda cursa: a escolaridade concluída é o ensino médio.
+    educationByRole: reading.roles.map((role) => (reading.internship ? "medio" : findEducation(text, role))),
     source: { ...source, chars: text.length },
   });
 }

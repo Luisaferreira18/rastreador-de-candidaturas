@@ -708,6 +708,21 @@ cada cidade da pessoa.
 - **Concursos estaduais e de cidades fora do Querido Diário** entram pelo cadastro manual e pelo
   **Ler edital**.
 
+**Estágio público** ([src/features/concursos/public-internships.ts](src/features/concursos/public-internships.ts)):
+**Concursos sugeridos** mostra onde os órgãos dos estados do perfil publicam as seleções de estagiários. Em Minas há
+páginas oficiais conferidas; nos outros estados, uma pesquisa pronta por órgão. A pessoa copia o link do edital e cola em
+**Ler edital**, que mostra curso, bolsa, período pedido e tempo mínimo (conferido com editais reais do TJMG e do MPMG).
+Nenhuma dessas páginas é lida automaticamente (situação em dez/2026):
+
+| Fonte | Por quê |
+| --- | --- |
+| MPMG | Tem uma página com a lista de editais, mas não achamos termos que tratem de leitura automática (nem `robots.txt`) |
+| TJMG | Um PDF por comarca, sem lista única encontrada; o `robots.txt` libera, mas isso não autoriza o uso dos dados |
+| TRT-3 | Divulga nas notícias; a seleção é pelo CIEE |
+| TCE-MG | Divulga nas notícias, sem lista encontrada |
+| TRE-MG | Responde 403 a acesso automático |
+| Prefeitura de BH e CIEE | As vagas pedem login (gov.br e CPF) |
+
 **Nota de compatibilidade** (regras em [src/features/concursos/search/score.ts](src/features/concursos/search/score.ts),
 sem IA): cargo e área 40 pontos, escolaridade 20, local 20, salário 10, banca preferida 10. Ficam
 de fora, em vez de ganhar nota baixa: inscrições encerradas, esfera fora do perfil, escolaridade

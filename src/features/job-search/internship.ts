@@ -62,6 +62,8 @@ const MIN_DURATION = [
     `(?:no minimo|pelo menos|ao menos|minimo de|faltando|restando)(?: ainda)? ${NUMBER}() (meses|anos?) (?:para|ate|antes d[aoe]) (?:a |o )?(?:formatura|conclusao|concluir|se formar|termino)`,
     "g",
   ),
+  // Editais do MPMG: "estar apto a cumprir pelo menos 6 (seis) meses de atividades de estágio"
+  new RegExp(`(?:no minimo|pelo menos|ao menos|minimo de),? ${NUMBER}() (meses|anos?) de (?:atividades? de )?estagio\\b`, "g"),
 ];
 
 function minDuration(text: string): { months: number; soft: boolean } | null {
@@ -136,7 +138,8 @@ function periods(text: string): { min: number | null; max: number | null } {
 /** O que o estágio pede sobre formatura e período. */
 export function internshipRequirements(foldedText: string): InternshipRequirements {
   // Espaço inquebrável (&nbsp;) é comum nas descrições, entre "no mínimo," e "12 meses".
-  const text = foldedText.replace(/\s+/g, " ");
+  // E editais repetem o número por extenso: "a partir do 5º (quinto) período", "6 (seis) meses".
+  const text = foldedText.replace(/\s+/g, " ").replace(/(\d\s?[oº°ª]?) \([a-z ]{2,20}\)/g, "$1");
   const duration = minDuration(text);
   const window = graduationMonths(text);
   const period = periods(text);

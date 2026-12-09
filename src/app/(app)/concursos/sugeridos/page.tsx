@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ConcursoLeadsView } from "@/features/concursos/components/concurso-leads-view";
 import { ConcursoAutoRunner, ConcursoSearchButton } from "@/features/concursos/components/concurso-search-controls";
 import { ConcursosNav } from "@/features/concursos/components/concursos-nav";
+import { PublicInternshipsCard, profileStates } from "@/features/concursos/components/public-internships-card";
 import { SourceStatusList } from "@/features/concursos/components/source-status-list";
 import { getConcursoSearchData } from "@/features/concursos/search/queries";
 import { formatDateTime, todayISO } from "@/lib/format";
@@ -69,6 +70,7 @@ async function SuggestedContent() {
       </div>
       {stats?.sources && stats.sources.length > 0 && <SourceStatusList sources={stats.sources} />}
       <ConcursoLeadsView leads={leads} today={todayISO()} />
+      <PublicInternshipsCard states={profileStates(profile)} />
       <p className="text-xs text-muted-foreground">
         O app só leva até o site oficial: a inscrição, o pagamento e os documentos ficam sempre com a banca. Concursos estaduais e de
         cidades fora das fontes você cadastra pelo &quot;Novo concurso&quot; ou pelo &quot;Ler edital&quot;.
