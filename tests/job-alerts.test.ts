@@ -20,10 +20,7 @@ const { POST } = await import("@/app/api/inbox/email/route");
 const TODAY = "2026-11-06";
 const TRACKING = "?trackingId=abc%3D%3D&refId=xyz&midToken=AQ123";
 
-/**
- * Textos fictícios, no formato que se espera desses e-mails. Falta conferir com
- * um alerta de verdade: a leitura se apoia no link para resistir a variações.
- */
+/** Textos fictícios, em variações do formato: a leitura se apoia no link para resistir a elas. */
 const ALERT_PT = [
   "Seu alerta de vaga para analista de dados em Brasil",
   "12 novas vagas correspondem às suas preferências.",
@@ -56,6 +53,51 @@ const ALERT_EN = [
   `View job: https://www.linkedin.com/comm/jobs/view/4012345680/${TRACKING}`,
 ].join("\n");
 
+/**
+ * O formato dos alertas de dezembro de 2026, conferido com e-mails de verdade
+ * (vagas, empresas e códigos trocados): entre o local e o link vêm uma linha em
+ * branco, um aviso da empresa e "Visualizar vaga:".
+ */
+const ALERT_REAL = [
+  "Seu alerta de vaga para Estagiário em: Belo Horizonte foi criado",
+  "Estagiário de Desenvolvimento",
+  "Empresa Um",
+  "Belo Horizonte e Região",
+  "",
+  "2 ex-funcionários da empresa",
+  `Visualizar vaga: https://www.linkedin.com/comm/jobs/view/4112345601/${TRACKING}`,
+  "",
+  "---------------------------------------------------------",
+  "",
+  "Estágio em Desenvolvimento de Software - IA e Automação",
+  "Empresa Dois",
+  "Nova Lima, MG",
+  "",
+  "Esta empresa está contratando",
+  "Candidate-se com currículo e perfil",
+  `Visualizar vaga: https://www.linkedin.com/comm/jobs/view/4112345602/${TRACKING}`,
+  "",
+  "---------------------------------------------------------",
+  "",
+  "ESTÁGIO EM DADOS HOME OFFICE - MG",
+  "Empresa Três",
+  "Belo Horizonte, MG",
+  `Visualizar vaga: https://www.linkedin.com/comm/jobs/view/4112345603/${TRACKING}`,
+  "",
+  "---------------------------------------------------------",
+  "",
+  "Estagiário - Investimento Social | Belo Horizonte",
+  "Empresa Quatro",
+  "Belo Horizonte, MG",
+  "",
+  "Um aviso novo que o app ainda não conhece",
+  `Visualizar vaga: https://www.linkedin.com/comm/jobs/view/4112345604/${TRACKING}`,
+  "",
+  "---------------------------------------------------------",
+  "",
+  "Ver todas as vagas no LinkedIn: https://www.linkedin.com/comm/jobs/search-results/?originToLandingJobPostings=4112345601",
+].join("\n");
+
 describe("quem é um alerta", () => {
   it("reconhece pelo remetente", () => {
     expect(isLinkedinAlert("LinkedIn Vagas <jobalerts-noreply@linkedin.com>")).toBe(true);
@@ -85,6 +127,24 @@ describe("leitura do alerta", () => {
       jobType: "estagio",
       workModel: "hibrido",
     });
+  });
+
+  it.each([
+    ["\\n", ALERT_REAL],
+    ["\\r\\n", ALERT_REAL.replaceAll("\n", "\r\n")],
+  ])("lê o formato real do LinkedIn (quebra de linha %s)", (_, body) => {
+    expect(parseLinkedinAlert(body).map((job) => [job.externalId, job.title, job.company, job.location])).toEqual([
+      ["4112345601", "Estagiário de Desenvolvimento", "Empresa Um", "Belo Horizonte e Região"],
+      ["4112345602", "Estágio em Desenvolvimento de Software - IA e Automação", "Empresa Dois", "Nova Lima, MG"],
+      ["4112345603", "ESTÁGIO EM DADOS HOME OFFICE - MG", "Empresa Três", "Belo Horizonte, MG"],
+      ["4112345604", "Estagiário - Investimento Social | Belo Horizonte", "Empresa Quatro", "Belo Horizonte, MG"],
+    ]);
+  });
+
+  it("aproveita a última vaga quando o corte do script cai depois do número", () => {
+    const text = "Analista\nStone\nSão Paulo\nVisualizar vaga: https://www.linkedin.com/comm/jobs/view/4012345686/?trackingId=ab";
+    const body = "x".repeat(8000 - text.length - 1) + "\n" + text;
+    expect(parseLinkedinAlert(body).map((job) => job.externalId)).toEqual(["4012345686"]);
   });
 
   it("lê também em inglês", () => {
@@ -144,6 +204,18 @@ describe("quais vagas viram sugestão", () => {
   it("usa as regras da busca: fica de fora quem está em outro estado", () => {
     const leads = selectAlertLeads(jobs, context, TODAY);
     expect(leads.map((lead) => lead.external_id).sort()).toEqual(["4012345678", "4012345680"]);
+  });
+
+  it("no formato real, entram as vagas do perfil e ficam de fora as de outra área", () => {
+    const profile: JobAlertContext["profile"] = {
+      ...context.profile,
+      roles: ["Desenvolvimento", "Dados"],
+      city: "Belo Horizonte",
+      state: "MG",
+      work_models: ["hibrido", "remoto"],
+    };
+    const leads = selectAlertLeads(parseLinkedinAlert(ALERT_REAL), { ...context, profile }, TODAY);
+    expect(leads.map((lead) => lead.external_id).sort()).toEqual(["4112345601", "4112345602", "4112345603"]);
   });
 
   it("toda vaga avisa que os requisitos não foram conferidos", () => {

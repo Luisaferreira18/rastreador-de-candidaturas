@@ -141,6 +141,8 @@ describe("local das vagas", () => {
   it("separa Brasil de outros países", () => {
     expect(isBrazilLocation("Sao Paulo, Sao Paulo, Brasil")).toBe(true);
     expect(isBrazilLocation("Belo Horizonte, MG")).toBe(true);
+    expect(isBrazilLocation("Nova Lima, MG")).toBe(true);
+    expect(isBrazilLocation("Lima, Peru")).toBe(false);
     expect(isBrazilLocation("Mexico City, Mexico City, Mexico")).toBe(false);
     expect(isBrazilLocation("Germany (Berlin - Hybrid)")).toBe(false);
     expect(isBrazilLocation("Remote")).toBeNull();

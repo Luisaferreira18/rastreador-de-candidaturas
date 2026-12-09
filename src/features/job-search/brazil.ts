@@ -69,7 +69,8 @@ const CITY_UF: readonly [string, UF][] = [
   ["londrina", "PR"], ["maringa", "PR"], ["uberlandia", "MG"], ["juiz de fora", "MG"], ["niteroi", "RJ"],
   ["santo andre", "SP"], ["sao bernardo do campo", "SP"], ["guarulhos", "SP"], ["jundiai", "SP"],
   ["piracicaba", "SP"], ["contagem", "MG"], ["betim", "MG"], ["caxias do sul", "RS"], ["alphaville", "SP"],
-  ["sao caetano do sul", "SP"],
+  // "Nova Lima" também evita confundir com Lima, no Peru.
+  ["sao caetano do sul", "SP"], ["nova lima", "MG"],
 ];
 
 /** Sinais de vaga fora do Brasil (testados depois das cidades brasileiras). */

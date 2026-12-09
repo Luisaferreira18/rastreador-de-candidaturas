@@ -28,11 +28,12 @@ const JOB_LINK = /https?:\/\/(?:[a-z]+\.)?linkedin\.com\/(?:comm\/)?jobs\/view\/
 /** Linhas que acompanham a vaga, mas não são cargo, empresa nem local. */
 const NOT_JOB_DATA = [
   /^[-=_*·•\s]*$/,
-  /^(?:ver vaga|view job|see job|candidat[ae]-se|apply)\b/,
+  /^(?:(?:ver|visualizar) vaga|view job|see job|candidat[ae]-se|apply)\b/,
   /^(?:candidatura simplificada|easy apply)\b/,
   /^(?:promovida|promoted|patrocinada|sponsored)\b/,
   /recrutando ativamente|actively (?:recruiting|hiring)|seja um dos primeiros|be an early applicant|early applicant/,
-  /\bconex(?:ao|oes)\b|\bconnections?\b|\balumni\b|ex-alun/,
+  /^esta empresa esta contratando|^this company is (?:actively )?hiring/,
+  /\bconex(?:ao|oes)\b|\bconnections?\b|\balumni\b|ex-alun|ex-funcionari|former employee/,
   /^(?:r\$|us\$|\$)/,
   /alerta de vagas?|job alert|novas? vagas?|new jobs?|\d+ vagas?|\d+ jobs?|vagas? (?:que )?corresponde|match your preferences/,
   /^(?:ver todas|see all|confira|gerenciar|manage|cancelar|unsubscribe)\b/,
@@ -47,9 +48,17 @@ export function isLinkedinAlert(from: string | null | undefined): boolean {
   return ALERT_SENDER.test(from ?? "");
 }
 
-/** Cargo, empresa e local: as últimas linhas antes do link. */
+/**
+ * Cargo, empresa e local ficam juntos, no primeiro parágrafo antes do link. Os
+ * avisos ("2 ex-funcionários da empresa") vêm depois de uma linha em branco:
+ * assim, um aviso desconhecido não toma o lugar do cargo.
+ */
 function readBlock(block: string): { title: string; company: string; location: string | null } | null {
-  const lines = block.split(/\r?\n/).map((line) => line.trim()).filter(isJobData);
+  const paragraphs = block
+    .split(/\r?\n[ \t]*\r?\n/)
+    .map((paragraph) => paragraph.split(/\r?\n/).map((line) => line.trim()).filter(isJobData));
+  // Com uma linha em branco entre cada dado, nenhum parágrafo serve sozinho: valem todas as linhas.
+  const lines = paragraphs.find((paragraph) => paragraph.length >= 2) ?? paragraphs.flat();
   if (lines.length >= 3) {
     const [title, company, location] = lines.slice(-3);
     return { title, company, location };
@@ -70,8 +79,9 @@ export function parseLinkedinAlert(body: string): ScrapedJob[] {
     const end = match.index + match[0].length;
     const block = body.slice(blockStart, match.index);
     blockStart = end;
-    // No limite do script, o último link pode vir pela metade, com o número errado.
-    const cut = end >= body.length && body.length >= BODY_LIMIT;
+    // No limite do script, o último link pode vir pela metade. Se o corte foi no meio do número,
+    // ele está errado; se foi depois, nos parâmetros de rastreamento, a vaga vale.
+    const cut = end >= body.length && body.length >= BODY_LIMIT && match[0].endsWith(id);
     if (cut || jobs.has(id)) continue;
     const read = readBlock(block);
     if (!read) continue;
