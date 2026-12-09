@@ -85,7 +85,9 @@ test("caixa de entrada: escolher a candidatura, ignorar em lote e script parado"
   await print(page, "caixa-ignorar-em-lote");
   await page.getByRole("menuitem", { name: /Ignorar as 3 de sugestaovagas@catho\.com\.br/ }).click();
   await expect(page.getByText("3 sugestões ignoradas.")).toBeVisible();
-  await expect(page.getByText(/Oportunidade de emprego/)).toHaveCount(0);
+  // Saem das sugestões e ficam em "Já resolvidas".
+  await expect(page.locator("[data-slot=card]").filter({ hasText: "Oportunidade de emprego" })).toHaveCount(0);
+  await expect(page.getByRole("listitem").filter({ hasText: "Oportunidade de emprego" })).toHaveCount(3);
 
   // Conexões mostra o motivo e o que fazer.
   await page.goto("/conexoes");
