@@ -128,11 +128,11 @@ export async function seedDemoConcursoSearch(
 
 /**
  * Apaga as candidaturas e os concursos do usuário (histórico, cronograma,
- * matérias e tarefas vão junto, em cascata), a caixa de entrada, as vagas e
- * os concursos sugeridos e os perfis de busca.
+ * matérias e tarefas vão junto, em cascata), a caixa de entrada, as respostas
+ * prontas, as vagas e os concursos sugeridos e os perfis de busca.
  */
 export async function clearUserData(supabase: Client, userId: string) {
-  for (const table of ["inbox_items", "job_leads", "job_profiles", "concurso_leads", "concurso_profiles", "concursos"] as const) {
+  for (const table of ["form_answers", "inbox_items", "job_leads", "job_profiles", "concurso_leads", "concurso_profiles", "concursos"] as const) {
     const { error } = await supabase.from(table).delete().eq("user_id", userId);
     if (error) throw error;
   }
@@ -213,6 +213,20 @@ export async function seedDemoJobProfile(supabase: Client, userId: string) {
   if (error) throw error;
 }
 
+/** Respostas prontas da conta demo (duas ficam sem resposta, para mostrar as sugestões). */
+export async function seedDemoAnswers(supabase: Client, userId: string) {
+  const { error } = await supabase.from("form_answers").insert([
+    { user_id: userId, question: "Pretensão salarial", answer: "R$ 1.800 a R$ 2.200 por mês, a combinar conforme os benefícios." },
+    { user_id: userId, question: "Disponibilidade", answer: "Início imediato, 6 horas por dia, de segunda a sexta." },
+    {
+      user_id: userId,
+      question: "Por que essa vaga?",
+      answer: "Quero começar minha carreira em {cargo} na {empresa} porque gosto de transformar dados em decisões.",
+    },
+  ]);
+  if (error) throw error;
+}
+
 /**
  * Currículo fictício da conta demo, lido do PDF como um currículo enviado.
  * Só o cliente admin consegue gravar: a conta é protegida e os visitantes não
@@ -237,6 +251,7 @@ export async function resetDemoAccount(admin: Client, email: string, password: s
   await clearUserData(admin, userId);
   const result = await seedSampleData(admin, userId);
   await seedDemoJobProfile(admin, userId);
+  await seedDemoAnswers(admin, userId);
   await seedDemoResume(admin, userId);
   const concursos = await seedSampleConcursos(admin, userId);
   const search = await seedDemoConcursoSearch(admin, userId, { catalog: admin });

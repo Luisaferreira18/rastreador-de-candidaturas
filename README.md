@@ -61,6 +61,10 @@ back-end, banco relacional com regras de segurança por usuário, login, testes 
 - **Pendências (Depende de você):** o que a empresa espera da pessoa ("anexar 2 cases em PDF", "dar
   consentimento LGPD"), com ou sem prazo. Aparecem no painel, no resumo diário e no comando `prazos`
   do WhatsApp até serem concluídas, e somem quando a candidatura é encerrada.
+- **Respostas prontas:** um banco com o que os formulários sempre perguntam (pretensão salarial,
+  disponibilidade, nível de inglês, "por que essa vaga?", "como soube da vaga?"), com botão de
+  copiar. Na página da candidatura, `{empresa}` e `{cargo}` já saem trocados. Números de CPF e de
+  cartão são recusados, e o app nunca preenche nem envia o formulário.
 - **Criar, editar, duplicar e excluir** (com confirmação).
 - **Automação gratuita** pela **caixa de entrada**: os e-mails das plataformas e das empresas viram
   sugestões ("Nuvem Pay → Entrevista técnica, prazo 23/10"), e as inequívocas (confirmação de
@@ -92,7 +96,7 @@ back-end, banco relacional com regras de segurança por usuário, login, testes 
   **cronograma em .ics** para o Google Agenda ou o calendário do celular.
 - **Dados de exemplo** com um clique e **conta de demonstração** que se restaura sozinha todo dia.
 - **Atalhos de teclado:** `N` nova candidatura, `/` buscar, `Ctrl+K` paleta de comandos, `G` e
-  depois `P`/`Q`/`L`/`C`/`V`/`O` para navegar, `?` mostra todos os atalhos.
+  depois `P`/`Q`/`L`/`C`/`V`/`O`/`R` para navegar, `?` mostra todos os atalhos.
 - **Modo claro e escuro**, avisos leves (toast), estados vazios com ação e layout responsivo: no
   celular o Kanban vira uma lista agrupada por etapa.
 
@@ -154,6 +158,7 @@ auth.users ──┬──< applications ──┬──< stage_history   (preen
 - **tasks**: próximos passos com prazo opcional, ligados a uma candidatura **ou** a um concurso (uma
   regra `CHECK` exige exatamente um dos dois). Assim o painel lê todos os prazos de um lugar só. A
   coluna `kind` separa o próximo passo (`passo`) do que depende da pessoa (`pendencia`).
+- **form_answers**: as respostas prontas de cada pessoa (uma por pergunta).
 - **inbox_items**: sugestões vindas de e-mails ou de mensagens coladas (tipo, etapa sugerida,
   empresa, cargo, prazo, trecho da mensagem e o que foi feito com ela).
 - **user_settings**: hash do token pessoal do e-mail e a preferência de aplicar sozinho.
@@ -253,7 +258,8 @@ src/
     applications/           schema (Zod), actions, queries, filtros, CSV, componentes
     board/                  lógica do Kanban (pura e testada) e componentes
     dashboard/              cálculo das métricas e gráficos
-    tasks/                  próximos passos
+    tasks/                  próximos passos e pendências
+    answers/                respostas prontas para formulários
     auth/                   sessão, actions e formulários de login
     demo/                   dados de exemplo e conta demo
     inbox/                  leitor de mensagens (regras), plano de cada sugestão, script do Google
@@ -809,6 +815,8 @@ Os testes cobrem as partes que mais importam:
   cursando", período de formatura, lista de cursos, sugestões antigas apagadas e a correção manual.
   A experiência: os anos pedidos, frases sobre a empresa ignoradas, "experiência sólida" e a soma
   dos períodos do currículo.
+- **Respostas prontas:** a troca de `{empresa}` e `{cargo}`, as perguntas sugeridas, CPF e cartão
+  recusados (telefone e salário não) e a pergunta repetida.
 - **Monitoramento:** a máscara de dados pessoais, o que é tirado de cada evento e que nada liga sem o `SENTRY_DSN`.
 - **Automação:** o leitor de mensagens (confirmação da Gupy e do LinkedIn, reprovação, teste,
   entrevistas, case, proposta, aprovação, mensagem colada do WhatsApp, alertas de vagas ignorados,
@@ -839,7 +847,7 @@ arrastar um card no Kanban (e conferir depois de recarregar) e baixar o CSV.
 Outros testes criam uma conta comum a cada rodada: [vagas.spec.ts](e2e/vagas.spec.ts) (vagas
 encerradas e correção do currículo), [caixa-de-entrada.spec.ts](e2e/caixa-de-entrada.spec.ts)
 (escolher a candidatura, ignorar em lote e script parado) e
-[candidatura.spec.ts](e2e/candidatura.spec.ts) (pendências). Eles guardam prints em
+[candidatura.spec.ts](e2e/candidatura.spec.ts) (pendências e respostas prontas). Eles guardam prints em
 `test-results/prints`, que o CI publica no artefato `relatorio-playwright`.
 
 **Nunca usam o banco de produção.** Rodam contra um **Supabase local**, que a

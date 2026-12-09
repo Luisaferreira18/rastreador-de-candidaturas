@@ -180,6 +180,16 @@ type ResumeRow = {
 
 export type TaskKind = "passo" | "pendencia";
 
+type FormAnswerRow = {
+  id: string;
+  user_id: string;
+  question: string;
+  /** Pode ter {empresa} e {cargo}, trocados na hora de copiar. */
+  answer: string;
+  created_at: string;
+  updated_at: string;
+};
+
 type JobLeadRow = {
   id: string;
   user_id: string;
@@ -471,6 +481,12 @@ export type Database = {
         Row: JobProfileRow;
         Insert: Partial<JobProfileRow> & { roles: string[] };
         Update: Partial<JobProfileRow>;
+        Relationships: [];
+      };
+      form_answers: {
+        Row: FormAnswerRow;
+        Insert: Partial<FormAnswerRow> & Pick<FormAnswerRow, "question" | "answer">;
+        Update: Partial<FormAnswerRow>;
         Relationships: [];
       };
       resumes: {

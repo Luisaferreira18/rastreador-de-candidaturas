@@ -5,8 +5,8 @@ import {
   CalendarDays,
   ExternalLink,
   Globe,
-  History,
   Hand,
+  History,
   ListTodo,
   MapPin,
   NotebookPen,
@@ -23,6 +23,7 @@ import { StageBadge } from "@/components/stage-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ApplicationAnswers } from "@/features/answers/components/application-answers";
 import { ApplicationActions } from "@/features/applications/components/application-actions";
 import { StageTimeline } from "@/features/applications/components/stage-timeline";
 import { getApplicationDetail } from "@/features/applications/queries";
@@ -195,6 +196,10 @@ async function ApplicationDetail({ params }: { params: Promise<{ id: string }> }
               <TaskList parent={{ applicationId: application.id }} tasks={tasks} today={today} />
             </CardContent>
           </Card>
+
+          <Suspense fallback={<Skeleton className="h-32 w-full rounded-xl" />}>
+            <ApplicationAnswers company={application.company} role={application.role_title} />
+          </Suspense>
         </div>
 
         <Card className="h-fit">

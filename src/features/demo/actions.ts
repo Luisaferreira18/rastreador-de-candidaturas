@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
   clearUserData,
+  seedDemoAnswers,
   seedDemoConcursoSearch,
   seedDemoJobProfile,
   seedSampleConcursos,
@@ -57,6 +58,7 @@ export async function resetDemoData(): Promise<ActionResult> {
     await clearUserData(supabase, user.id);
     await seedSampleData(supabase, user.id);
     await seedDemoJobProfile(supabase, user.id);
+    await seedDemoAnswers(supabase, user.id);
     await seedSampleConcursos(supabase, user.id);
     // Com a chave secreta, os editais de exemplo do catálogo voltam com as datas de hoje.
     await seedDemoConcursoSearch(supabase, user.id, {
