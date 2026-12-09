@@ -1,5 +1,5 @@
 {
-  "origem": "E-mails reconstruídos a partir dos casos reais relatados (remetente e assunto como chegaram, corpo resumido). Nomes de pessoas trocados por nomes fictícios.",
+  "origem": "E-mails reconstruídos a partir dos casos reais relatados (assuntos e corpos escritos para o teste, não copiados dos e-mails). Nomes de pessoas trocados por nomes fictícios.",
   "ignorar": [
     {
       "caso": "LinkedIn perguntando se a pessoa procura emprego",
