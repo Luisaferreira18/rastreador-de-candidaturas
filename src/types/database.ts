@@ -242,6 +242,8 @@ export type Database = {
           stage: StageKey;
           priority: Priority;
           notes: string | null;
+          /** Versão do currículo enviada (texto). */
+          resume_version: string | null;
           position: number;
           stage_changed_at: string;
           created_at: string;
@@ -263,6 +265,7 @@ export type Database = {
           stage?: StageKey;
           priority?: Priority;
           notes?: string | null;
+          resume_version?: string | null;
           position?: number;
           stage_changed_at?: string;
           created_at?: string;
@@ -284,6 +287,7 @@ export type Database = {
           stage?: StageKey;
           priority?: Priority;
           notes?: string | null;
+          resume_version?: string | null;
           position?: number;
           stage_changed_at?: string;
           created_at?: string;

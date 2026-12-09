@@ -64,6 +64,8 @@ back-end, banco relacional com regras de segurança por usuário, login, testes 
 - **Importar pelo link:** em **Nova candidatura**, cole o link da vaga (Gupy, Lever ou Greenhouse) e o
   app preenche empresa, cargo, local, modelo, tipo, bolsa ou salário e requisitos. Veja
   [Importar pelo link](#importar-pelo-link).
+- **Currículo enviado:** cada candidatura registra qual versão do currículo foi mandada (o nome do
+  arquivo e a data, com um clique, ou um texto livre). O PDF de versões antigas não é guardado.
 - **Respostas prontas:** um banco com o que os formulários sempre perguntam (pretensão salarial,
   disponibilidade, nível de inglês, "por que essa vaga?", "como soube da vaga?"), com botão de
   copiar. Na página da candidatura, `{empresa}` e `{cargo}` já saem trocados. Números de CPF e de
@@ -866,7 +868,8 @@ arrastar um card no Kanban (e conferir depois de recarregar) e baixar o CSV.
 Outros testes criam uma conta comum a cada rodada: [vagas.spec.ts](e2e/vagas.spec.ts) (vagas
 encerradas e correção do currículo), [caixa-de-entrada.spec.ts](e2e/caixa-de-entrada.spec.ts)
 (escolher a candidatura, ignorar em lote e script parado) e
-[candidatura.spec.ts](e2e/candidatura.spec.ts) (pendências, respostas prontas e importar pelo link). Eles guardam prints em
+[candidatura.spec.ts](e2e/candidatura.spec.ts) (pendências, respostas prontas, importar
+pelo link e currículo enviado). Eles guardam prints em
 `test-results/prints`, que o CI publica no artefato `relatorio-playwright`.
 
 **Nunca usam o banco de produção.** Rodam contra um **Supabase local**, que a
@@ -967,8 +970,11 @@ Notas no modo celular (Lighthouse 13.6, com a limitação padrão de rede e de p
 - **Currículo lido por regras, sem IA:** grátis, explicável e funciona na demo e no CI sem nenhuma
   chave. Uma IA entenderia currículos mais variados, mas precisaria de uma chave paga e mandaria o
   texto do currículo para fora. A leitura fica numa função só (`extractResume`), fácil de trocar.
-- Ideias para o futuro: lembretes por e-mail dos prazos, guardar qual versão do currículo foi
-  enviada para cada vaga, currículo em Word (.docx) e contatos de recrutadores.
+- **Versão do currículo como texto**, e não como arquivo: o app guarda um PDF por pessoa, e trocar o
+  currículo apaga o anterior. Guardar cada PDF pediria uma tabela de versões, limite de espaço e uma
+  forma de apagar os antigos.
+- Ideias para o futuro: lembretes por e-mail dos prazos, guardar o PDF de cada versão do currículo,
+  currículo em Word (.docx) e contatos de recrutadores.
 
 ## Licença
 

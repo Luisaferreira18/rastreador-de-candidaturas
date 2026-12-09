@@ -3,6 +3,7 @@
  * da tabela `resumes` (e volta).
  */
 
+import { formatDate, timestampToISODate } from "@/lib/format";
 import type { Json, Tables, TablesInsert } from "@/types/database";
 import { z } from "zod";
 import {
@@ -36,6 +37,11 @@ export function resumePath(userId: string): string {
 export function cleanFileName(name: string): string {
   const base = name.split(/[\\/]/).pop()?.trim() || "curriculo.pdf";
   return base.slice(0, 200);
+}
+
+/** "cv-dados.pdf (versão de 05/12/2026)": a data separa dois arquivos com o mesmo nome. */
+export function resumeVersionLabel(resume: Pick<Resume, "file_name" | "uploaded_at">): string {
+  return `${resume.file_name.slice(0, 170)} (versão de ${formatDate(timestampToISODate(resume.uploaded_at))})`;
 }
 
 export function toResumeRow(

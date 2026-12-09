@@ -4,6 +4,7 @@ import {
   Building2,
   CalendarDays,
   ExternalLink,
+  FileText,
   Globe,
   Hand,
   History,
@@ -25,8 +26,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApplicationAnswers } from "@/features/answers/components/application-answers";
 import { ApplicationActions } from "@/features/applications/components/application-actions";
+import { RegisterCurrentResume } from "@/features/applications/components/resume-version";
 import { StageTimeline } from "@/features/applications/components/stage-timeline";
 import { getApplicationDetail } from "@/features/applications/queries";
+import { getResume } from "@/features/resume/queries";
+import { resumeVersionLabel } from "@/features/resume/resume";
 import { TaskList } from "@/features/tasks/components/task-list";
 import { formatCurrency, formatDate, formatDateTime, todayISO } from "@/lib/format";
 import { jobTypeLabel, platformLabel, workModelLabel } from "@/lib/options";
@@ -145,6 +149,16 @@ async function ApplicationDetail({ params }: { params: Promise<{ id: string }> }
                     <span className="text-muted-foreground">Não informado</span>
                   )}
                 </InfoItem>
+                <InfoItem icon={FileText} label="Currículo enviado">
+                  {application.resume_version ?? (
+                    <>
+                      <span className="text-muted-foreground">Não informado</span>
+                      <Suspense fallback={null}>
+                        <CurrentResumeShortcut applicationId={application.id} />
+                      </Suspense>
+                    </>
+                  )}
+                </InfoItem>
               </dl>
               <p className="mt-5 border-t pt-3 text-xs text-muted-foreground">
                 Criada em {formatDateTime(application.created_at)} · atualizada em{" "}
@@ -213,6 +227,16 @@ async function ApplicationDetail({ params }: { params: Promise<{ id: string }> }
           </CardContent>
         </Card>
       </div>
+    </div>
+  );
+}
+
+async function CurrentResumeShortcut({ applicationId }: { applicationId: string }) {
+  const resume = await getResume();
+  if (!resume) return null;
+  return (
+    <div>
+      <RegisterCurrentResume applicationId={applicationId} current={resumeVersionLabel(resume)} />
     </div>
   );
 }

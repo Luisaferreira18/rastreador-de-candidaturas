@@ -24,6 +24,7 @@ function summary(partial: Partial<ApplicationSummary> & { id: string; company: s
     stage: "enviada",
     priority: "media",
     notes: null,
+    resume_version: null,
     position: 0,
     stage_changed_at: "2026-10-01T12:00:00Z",
     created_at: "2026-10-01T12:00:00Z",

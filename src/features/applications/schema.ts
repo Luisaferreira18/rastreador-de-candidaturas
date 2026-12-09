@@ -50,6 +50,7 @@ export const applicationFormSchema = z.object({
   stage: z.enum(STAGE_KEYS, { error: "Escolha a etapa atual." }),
   priority: z.enum(PRIORITY_VALUES, { error: "Escolha a prioridade." }),
   notes: z.string().max(10_000, "As observações passaram de 10.000 caracteres."),
+  resumeVersion: z.string().trim().max(200, "Use no máximo 200 caracteres."),
 });
 
 export type ApplicationFormValues = z.infer<typeof applicationFormSchema>;
@@ -69,6 +70,7 @@ export type ApplicationPayload = Pick<
   | "stage"
   | "priority"
   | "notes"
+  | "resume_version"
 >;
 
 /** Converte os valores do formulário (já validados) nas colunas do banco. */
@@ -87,6 +89,7 @@ export function toApplicationPayload(values: ApplicationFormValues): Application
     stage: values.stage,
     priority: values.priority,
     notes: emptyToNull(values.notes),
+    resume_version: emptyToNull(values.resumeVersion),
   };
 }
 
@@ -105,6 +108,7 @@ export function toApplicationFormValues(application: Tables<"applications">): Ap
     stage: application.stage,
     priority: application.priority,
     notes: application.notes ?? "",
+    resumeVersion: application.resume_version ?? "",
   };
 }
 
@@ -121,10 +125,11 @@ export const emptyApplicationFormValues: ApplicationFormValues = {
   stage: "quero_candidatar",
   priority: "media",
   notes: "",
+  resumeVersion: "",
 };
 
 /** O que veio do link da vaga, no formato do formulário. Campo ausente: a fonte não informa. */
-export type ImportedValues = Partial<Omit<ApplicationFormValues, "stage" | "priority" | "appliedAt">>;
+export type ImportedValues = Partial<Omit<ApplicationFormValues, "stage" | "priority" | "appliedAt" | "resumeVersion">>;
 
 /** Campos que a pessoa precisa conferir porque a fonte não informou. */
 export function missingFields(values: ImportedValues): string[] {

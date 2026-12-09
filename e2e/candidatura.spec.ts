@@ -95,3 +95,36 @@ test("importar pelo link: LinkedIn preenche cargo e empresa, e outro site é rec
   await page.getByRole("button", { name: "Criar candidatura" }).click();
   await expect(page.getByRole("heading", { name: "Nuvem Pay" })).toBeVisible();
 });
+
+/** A versão do currículo é registrada com um clique e continua na candidatura. */
+test("currículo enviado: registrar a versão atual e trocar no formulário", async ({ page }) => {
+  const admin = adminClient();
+  const account = await createAccount(admin);
+  const resume = await admin.from("resumes").insert({
+    user_id: account.id,
+    file_path: `${account.id}/curriculo.pdf`,
+    file_name: "cv-dados.pdf",
+    file_size: 1000,
+    uploaded_at: "2026-12-05T12:00:00Z",
+  });
+  expect(resume.error).toBeNull();
+  const application = await admin
+    .from("applications")
+    .insert({ user_id: account.id, company: "Nuvem Pay", role_title: "Estágio em Dados", stage: "enviada" })
+    .select("id")
+    .single();
+  expect(application.error).toBeNull();
+
+  await signIn(page, account);
+  await page.goto(`/candidaturas/${application.data!.id}`);
+  await page.getByRole("button", { name: "Enviei o atual: cv-dados.pdf (versão de 05/12/2026)" }).click();
+  await expect(page.getByText("Currículo registrado nesta candidatura.")).toBeVisible();
+  await expect(page.getByText("cv-dados.pdf (versão de 05/12/2026)", { exact: true })).toBeVisible();
+  await print(page, "candidatura-curriculo-enviado");
+
+  await page.goto(`/candidaturas/${application.data!.id}/editar`);
+  await expect(page.getByLabel("Currículo enviado")).toHaveValue("cv-dados.pdf (versão de 05/12/2026)");
+  await page.getByLabel("Currículo enviado").fill("Currículo em inglês");
+  await page.getByRole("button", { name: "Salvar alterações" }).click();
+  await expect(page.getByText("Currículo em inglês", { exact: true })).toBeVisible();
+});
