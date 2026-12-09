@@ -37,8 +37,9 @@ export function deadlinePassed(deadline: string | null, today: string): boolean 
 
 /** "https://jobs.lever.co/ciandt/<id>" → endereço da API pública da vaga. */
 export function leverApiUrl(url: string): string | null {
-  const match = /^https:\/\/jobs\.(?:eu\.)?lever\.co\/([a-z0-9-]+)\/([0-9a-f-]{36})(?:[/?#]|$)/i.exec(url);
-  return match ? `https://api.lever.co/v0/postings/${match[1]}/${match[2]}` : null;
+  // As contas da Europa têm API própria: na outra, a vaga aberta responderia 404.
+  const match = /^https:\/\/jobs\.(eu\.)?lever\.co\/([a-z0-9-]+)\/([0-9a-f-]{36})(?:[/?#]|$)/i.exec(url);
+  return match ? `https://api.${match[1]?.toLowerCase() ?? ""}lever.co/v0/postings/${match[2]}/${match[3]}` : null;
 }
 
 /** A página do Greenhouse pode ser o próprio site da empresa: aí vale a lista pronta. */

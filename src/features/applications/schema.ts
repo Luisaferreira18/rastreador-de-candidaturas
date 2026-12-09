@@ -123,6 +123,22 @@ export const emptyApplicationFormValues: ApplicationFormValues = {
   notes: "",
 };
 
+/** O que veio do link da vaga, no formato do formulário. Campo ausente: a fonte não informa. */
+export type ImportedValues = Partial<Omit<ApplicationFormValues, "stage" | "priority" | "appliedAt">>;
+
+/** Campos que a pessoa precisa conferir porque a fonte não informou. */
+export function missingFields(values: ImportedValues): string[] {
+  const labels = { company: "empresa", roleTitle: "cargo", jobType: "tipo de vaga", workModel: "modelo de trabalho", location: "local" } as const;
+  return (Object.keys(labels) as (keyof typeof labels)[]).filter((key) => !values[key]).map((key) => labels[key]);
+}
+
+/** As observações que a pessoa já escreveu ficam, e o que veio do link entra depois. */
+export function mergeNotes(current: string, imported: string): string {
+  const existing = current.trim();
+  if (!existing) return imported;
+  return existing.includes(imported) ? existing : `${existing}\n\n${imported}`;
+}
+
 /** Mudança de etapa (Kanban, menu "Mover para" e página de detalhe). */
 export const moveApplicationSchema = z.object({
   id: z.uuid({ error: "Candidatura inválida." }),

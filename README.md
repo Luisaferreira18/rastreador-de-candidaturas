@@ -61,6 +61,9 @@ back-end, banco relacional com regras de segurança por usuário, login, testes 
 - **Pendências (Depende de você):** o que a empresa espera da pessoa ("anexar 2 cases em PDF", "dar
   consentimento LGPD"), com ou sem prazo. Aparecem no painel, no resumo diário e no comando `prazos`
   do WhatsApp até serem concluídas, e somem quando a candidatura é encerrada.
+- **Importar pelo link:** em **Nova candidatura**, cole o link da vaga (Gupy, Lever ou Greenhouse) e o
+  app preenche empresa, cargo, local, modelo, tipo, bolsa ou salário e requisitos. Veja
+  [Importar pelo link](#importar-pelo-link).
 - **Respostas prontas:** um banco com o que os formulários sempre perguntam (pretensão salarial,
   disponibilidade, nível de inglês, "por que essa vaga?", "como soube da vaga?"), com botão de
   copiar. Na página da candidatura, `{empresa}` e `{cargo}` já saem trocados. Números de CPF e de
@@ -652,6 +655,20 @@ fica no bucket privado e pode ser apagado a qualquer momento, junto com o que fo
 escaneado (só imagem) não tem texto: o app avisa e pede para exportar de novo pelo Word ou pelo
 Google Docs.
 
+## Importar pelo link
+
+O link colado em **Nova candidatura** é lido na hora, e a pessoa confere antes de salvar:
+
+| Site | O que o app lê |
+| --- | --- |
+| Gupy | A página pública da vaga: tudo, inclusive requisitos e prazo |
+| Lever e Greenhouse | A API pública da vaga. Os requisitos são achados pelo título da seção ("O que buscamos", "Who you are"...) |
+| LinkedIn | **Nada é baixado** (os termos proíbem). Só o cargo e a empresa escritos no próprio link, quando ele tem: `/jobs/view/estagio-em-dados-at-stone-4012345678`. Link só com o número guarda o endereço, e o resto é preenchido à mão |
+
+Requisitos, prazo, horário e benefícios vão para as observações. O que a fonte não informa não é
+inventado: o app avisa quais campos conferir. O servidor só acessa endereços que ele mesmo monta a
+partir do código da vaga, nunca o link colado como veio.
+
 ## Concursos públicos
 
 Concurso não segue as etapas de uma vaga (não tem entrevista nem proposta), então tem um módulo
@@ -815,6 +832,8 @@ Os testes cobrem as partes que mais importam:
   cursando", período de formatura, lista de cursos, sugestões antigas apagadas e a correção manual.
   A experiência: os anos pedidos, frases sobre a empresa ignoradas, "experiência sólida" e a soma
   dos períodos do currículo.
+- **Importar pelo link:** os formatos de link, vagas reais das três fontes, vaga encerrada, o LinkedIn
+  sem nenhum acesso e endereços parecidos recusados.
 - **Respostas prontas:** a troca de `{empresa}` e `{cargo}`, as perguntas sugeridas, CPF e cartão
   recusados (telefone e salário não) e a pergunta repetida.
 - **Monitoramento:** a máscara de dados pessoais, o que é tirado de cada evento e que nada liga sem o `SENTRY_DSN`.
@@ -847,7 +866,7 @@ arrastar um card no Kanban (e conferir depois de recarregar) e baixar o CSV.
 Outros testes criam uma conta comum a cada rodada: [vagas.spec.ts](e2e/vagas.spec.ts) (vagas
 encerradas e correção do currículo), [caixa-de-entrada.spec.ts](e2e/caixa-de-entrada.spec.ts)
 (escolher a candidatura, ignorar em lote e script parado) e
-[candidatura.spec.ts](e2e/candidatura.spec.ts) (pendências e respostas prontas). Eles guardam prints em
+[candidatura.spec.ts](e2e/candidatura.spec.ts) (pendências, respostas prontas e importar pelo link). Eles guardam prints em
 `test-results/prints`, que o CI publica no artefato `relatorio-playwright`.
 
 **Nunca usam o banco de produção.** Rodam contra um **Supabase local**, que a
@@ -949,8 +968,7 @@ Notas no modo celular (Lighthouse 13.6, com a limitação padrão de rede e de p
   chave. Uma IA entenderia currículos mais variados, mas precisaria de uma chave paga e mandaria o
   texto do currículo para fora. A leitura fica numa função só (`extractResume`), fácil de trocar.
 - Ideias para o futuro: lembretes por e-mail dos prazos, guardar qual versão do currículo foi
-  enviada para cada vaga, currículo em Word (.docx), contatos de recrutadores e importação de vagas
-  por link.
+  enviada para cada vaga, currículo em Word (.docx) e contatos de recrutadores.
 
 ## Licença
 

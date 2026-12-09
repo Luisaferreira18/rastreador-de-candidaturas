@@ -74,3 +74,24 @@ test("respostas prontas: guardar, editar e copiar pela candidatura", async ({ pa
   await card.scrollIntoViewIfNeeded();
   await print(page, "candidatura-respostas");
 });
+
+/** O LinkedIn não é acessado: cargo e empresa vêm do texto do link. (Gupy, Lever e Greenhouse têm testes com páginas salvas.) */
+test("importar pelo link: LinkedIn preenche cargo e empresa, e outro site é recusado", async ({ page }) => {
+  const account = await createAccount(adminClient());
+  await signIn(page, account);
+  await page.goto("/candidaturas/nova");
+
+  const link = page.getByLabel("Importar de um endereço");
+  await link.fill("https://exemplo.com/vaga/1");
+  await link.press("Enter");
+  await expect(page.getByText(/O app lê links de vagas da Gupy/)).toBeVisible();
+
+  await link.fill("https://www.linkedin.com/jobs/view/analista-de-dados-at-nuvem-pay-4012345678");
+  await page.getByRole("button", { name: "Preencher" }).click();
+  await expect(page.getByLabel("Empresa")).toHaveValue("Nuvem Pay");
+  await expect(page.getByLabel("Cargo")).toHaveValue("Analista de dados");
+  await print(page, "importar-pelo-link");
+
+  await page.getByRole("button", { name: "Criar candidatura" }).click();
+  await expect(page.getByRole("heading", { name: "Nuvem Pay" })).toBeVisible();
+});

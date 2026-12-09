@@ -19,7 +19,8 @@ import { JOB_TYPES, PLATFORMS, PRIORITIES, WORK_MODELS } from "@/lib/options";
 import { STAGES } from "@/lib/stages";
 import { cn } from "@/lib/utils";
 import { createApplication, updateApplication } from "../actions";
-import { applicationFormSchema, type ApplicationFormValues } from "../schema";
+import { ImportFromLink } from "./import-from-link";
+import { applicationFormSchema, mergeNotes, type ApplicationFormValues } from "../schema";
 
 type Props =
   | { mode: "create"; defaultValues: ApplicationFormValues; applicationId?: undefined }
@@ -39,7 +40,7 @@ export function ApplicationForm({ mode, defaultValues, applicationId }: Props) {
     setError,
     setValue,
     getValues,
-    formState: { errors, isDirty },
+    formState: { errors, isDirty, isSubmitted },
   } = useForm<ApplicationFormValues>({
     resolver: zodResolver(applicationFormSchema),
     defaultValues,
@@ -80,6 +81,18 @@ export function ApplicationForm({ mode, defaultValues, applicationId }: Props) {
       noValidate
       className="space-y-8"
     >
+      {mode === "create" && (
+        <ImportFromLink
+          disabled={pending}
+          onImported={(values) => {
+            const { notes, ...fields } = values;
+            for (const [field, value] of Object.entries(fields)) {
+              setValue(field as keyof typeof fields, value, { shouldDirty: true, shouldValidate: isSubmitted });
+            }
+            if (notes) setValue("notes", mergeNotes(getValues("notes"), notes), { shouldDirty: true });
+          }}
+        />
+      )}
       <fieldset className="grid gap-5 sm:grid-cols-2" disabled={pending}>
         <legend className="sr-only">Vaga</legend>
         <FormField id={fid("company")} label="Empresa" error={errors.company?.message}>
