@@ -30,5 +30,6 @@ export async function signIn(page: Page, account: { email: string; password: str
 
 /** Print para o PR: fica em test-results/prints, que o CI guarda como artefato. */
 export async function print(page: Page, name: string) {
-  await page.screenshot({ path: `test-results/prints/${name}.png`, fullPage: false });
+  // As animações vão direto para o fim: sem menu meio transparente nem cor no meio da troca.
+  await page.screenshot({ path: `test-results/prints/${name}.png`, fullPage: false, animations: "disabled" });
 }

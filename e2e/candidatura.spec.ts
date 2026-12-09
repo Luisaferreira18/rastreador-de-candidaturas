@@ -90,6 +90,8 @@ test("importar pelo link: LinkedIn preenche cargo e empresa, e outro site é rec
   await page.getByRole("button", { name: "Preencher" }).click();
   await expect(page.getByLabel("Empresa")).toHaveValue("Nuvem Pay");
   await expect(page.getByLabel("Cargo")).toHaveValue("Analista de dados");
+  // O erro do link anterior sumiu.
+  await expect(link).not.toHaveAttribute("aria-invalid");
   await print(page, "importar-pelo-link");
 
   await page.getByRole("button", { name: "Criar candidatura" }).click();
