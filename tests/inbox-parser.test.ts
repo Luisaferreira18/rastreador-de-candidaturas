@@ -304,6 +304,38 @@ ${text}`,
   });
 });
 
+describe("mensagens da Gupy com convite para ver outras vagas no rodapé", () => {
+  const gupy = (text: string) => ({
+    from: "Grupo Exemplo <no-reply@gupy.com.br>",
+    subject: "[Grupo Exemplo] Obrigada pelo interesse em fazer parte do nosso time!",
+    body: [
+      "| | # Grupo Exemplo ## - Desenvolvedor Python |",
+      "Nova mensagem referente à vaga Desenvolvedor Python :",
+      text,
+      "Se quiser acompanhar novas vagas e continuar participando de nossos processos, visite nossa página de Carreiras.",
+    ].join("\n\n"),
+    receivedOn: ON,
+  });
+
+  it("“optamos por não avançar com sua candidatura” é reprovação", () => {
+    expect(parseMessage(gupy("Neste momento, optamos por não avançar com sua candidatura para as próximas etapas."))).toMatchObject({
+      relevant: true,
+      kind: "reprovacao",
+      confidence: "alta",
+      company: "Grupo Exemplo",
+      roleTitle: "Desenvolvedor Python",
+    });
+  });
+
+  it("sem frase conhecida, a mensagem sobre a vaga ainda chega para conferir", () => {
+    expect(parseMessage(gupy("Agradecemos o seu contato e voltamos em breve."))).toMatchObject({ relevant: true, kind: "outro" });
+  });
+
+  it("“optamos por não” fazer outra coisa não é reprovação", () => {
+    expect(parseMessage(gupy("Optamos por não avançar com o prazo: ele continua o mesmo.")).kind).not.toBe("reprovacao");
+  });
+});
+
 describe("datas", () => {
   it("entende vários formatos e ignora datas passadas", () => {
     expect(extractDueDate("Faça até 25/10", ON)).toBe("2026-10-25");

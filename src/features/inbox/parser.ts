@@ -44,6 +44,7 @@ const REJECTION: Rule = {
     /nao (poderemos|podemos|iremos|vamos) (seguir|prosseguir|avancar|dar (continuidade|sequencia)) com (a |o )?(sua|seu|voce)/,
     /(seguir|prosseguir|continuar|avancar) com outr[oa]s? (candidat|perfis|profissionais|pessoas)/,
     /optamos por (seguir|prosseguir|continuar|dar continuidade) com outr/,
+    /optamos por nao (seguir|prosseguir|continuar|avancar|dar (continuidade|sequencia|seguimento)) (com |a |ao )?(a |o )?(sua|seu|voce)/,
     /(voce )?nao (foi|esta|fomos) (selecionad|aprovad|classificad)/,
     /(seu perfil|sua candidatura) nao (foi selecionad|avancou|seguira|sera considerad)/,
     /decidimos (nao (seguir|avancar|prosseguir)|seguir com outr)/,
@@ -194,6 +195,8 @@ const RH_INTERVIEW =
 
 const PROCESS_WORDS =
   /processo seletivo|candidatura|recrutamento|recrutador|recrutadora|processo de selecao|inscricao|vaga de|sua vaga|etapa/;
+/** Abertura das mensagens que a empresa manda pela Gupy a quem se candidatou: o rodapé pode divulgar "novas vagas". */
+const ABOUT_YOUR_APPLICATION = /nova mensagem referente a vaga/;
 
 function firstIndex(text: string, patterns: RegExp[]): number {
   let best = -1;
@@ -267,7 +270,7 @@ export function classify(
   // 4. Pistas fracas ("infelizmente") só contam se nada acima explicou a mensagem.
   if (matches(REJECTION, all) === "weak") return { kind: "reprovacao", confidence: "media", relevant: true };
 
-  if (PROCESS_WORDS.test(all) && !NOISE.some((pattern) => pattern.test(all))) {
+  if (ABOUT_YOUR_APPLICATION.test(body) || (PROCESS_WORDS.test(all) && !NOISE.some((pattern) => pattern.test(all)))) {
     return { kind: "outro", confidence: "baixa", relevant: true };
   }
   return { kind: "outro", confidence: "baixa", relevant: false };
@@ -413,7 +416,7 @@ export function extractCompany(subject: string, body: string, sender: Sender): s
 
 const ROLE_PATTERNS: RegExp[] = [
   // Gupy, no cabeçalho: "| | # Certsys ## 12847321 - ADMINISTRADOR DE DADOS |".
-  /#\s*[^#|\n]{2,60}?\s*##\s*(?:\d{4,}\s*-\s*)?([^|\n]{3,120}?)\s*\|/,
+  /#\s*[^#|\n]{2,60}?\s*##\s*(?:(?:\d{4,}\s*)?-\s*)?([^|\n]{3,120}?)\s*\|/,
   // Gupy: "Nova mensagem referente à vaga Analista de Dados Jr - Remoto:".
   /referente (?:à|a) vaga (?:de )?([^\n:]{3,80}?):?\s*$/im,
   // Lever e Greenhouse em inglês: "your application for the Data Analyst Jr position".
