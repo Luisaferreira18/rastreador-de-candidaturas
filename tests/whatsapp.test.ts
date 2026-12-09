@@ -145,6 +145,19 @@ describe("conversa com o assistente", () => {
     expect(sent[3].body).toContain("Entrevista com RH: Trilha Mobilidade");
   });
 
+  it("prazos e a empresa citada trazem o que depende da pessoa", async () => {
+    const { deps, sent } = fakeDeps({
+      loadSnapshot: vi.fn(async () => ({
+        ...snapshot,
+        tasks: [...snapshot.tasks, { application_id: "a2", title: "Anexar 2 cases em PDF", due_date: null, kind: "pendencia" as const }],
+      })),
+    });
+    await handleIncomingMessage(deps, message("prazos"), ctx);
+    await handleIncomingMessage(deps, message("como está o Banco Aurora?"), ctx);
+    expect(sent[0].body).toContain("*Depende de você*\n• Anexar 2 cases em PDF · Banco Aurora: sem prazo");
+    expect(sent[1].body).toContain("Depende de você: Anexar 2 cases em PDF");
+  });
+
   it("lista as vagas novas do caça-vagas", async () => {
     const { deps, sent } = fakeDeps();
     await handleIncomingMessage(deps, message("vagas"), ctx);

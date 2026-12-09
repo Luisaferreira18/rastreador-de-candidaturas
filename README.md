@@ -58,6 +58,9 @@ back-end, banco relacional com regras de segurança por usuário, login, testes 
   ordenação por coluna. Os filtros ficam na URL, então dá para favoritar uma busca.
 - **Página de detalhe** com todos os dados, observações, **linha do tempo** das etapas (com quanto
   tempo a vaga ficou em cada uma) e **próximos passos** com prazo.
+- **Pendências (Depende de você):** o que a empresa espera da pessoa ("anexar 2 cases em PDF", "dar
+  consentimento LGPD"), com ou sem prazo. Aparecem no painel, no resumo diário e no comando `prazos`
+  do WhatsApp até serem concluídas, e somem quando a candidatura é encerrada.
 - **Criar, editar, duplicar e excluir** (com confirmação).
 - **Automação gratuita** pela **caixa de entrada**: os e-mails das plataformas e das empresas viram
   sugestões ("Nuvem Pay → Entrevista técnica, prazo 23/10"), e as inequívocas (confirmação de
@@ -149,7 +152,8 @@ auth.users ──┬──< applications ──┬──< stage_history   (preen
   no PostgreSQL**, então nenhuma mudança escapa do histórico, venha do Kanban, do formulário ou de
   outro cliente.
 - **tasks**: próximos passos com prazo opcional, ligados a uma candidatura **ou** a um concurso (uma
-  regra `CHECK` exige exatamente um dos dois). Assim o painel lê todos os prazos de um lugar só.
+  regra `CHECK` exige exatamente um dos dois). Assim o painel lê todos os prazos de um lugar só. A
+  coluna `kind` separa o próximo passo (`passo`) do que depende da pessoa (`pendencia`).
 - **inbox_items**: sugestões vindas de e-mails ou de mensagens coladas (tipo, etapa sugerida,
   empresa, cargo, prazo, trecho da mensagem e o que foi feito com ela).
 - **user_settings**: hash do token pessoal do e-mail e a preferência de aplicar sozinho.
@@ -426,7 +430,7 @@ que o Google auditasse o app (processo pago) para ler o Gmail de outras pessoas.
 ### Resumo diário por e-mail
 
 O mesmo script do Google manda, todo dia no horário escolhido (padrão: 7h), um resumo para o Gmail
-da própria pessoa: prazos atrasados, de hoje e da semana; o que mudou desde ontem; sugestões
+da própria pessoa: prazos atrasados, de hoje e da semana; as **pendências**; o que mudou desde ontem; sugestões
 esperando na caixa de entrada; vagas em andamento sem novidade há 14 dias ou mais; as **vagas
 novas do caça-vagas**; as **datas dos concursos na semana** (fim das inscrições, boleto, prova...)
 e os **concursos novos sugeridos**; e os números da semana. A prévia aparece na página **Conexões**. O envio usa a cota gratuita de e-mails da própria
@@ -788,7 +792,7 @@ Os testes cobrem as partes que mais importam:
   posição padrão no topo), a edição pelo formulário e a lógica do Kanban (mover, reordenar, desfazer).
 - **Métricas:** etapa mais avançada, funil, taxa de resposta, aprovação por etapa, plataformas e
   ritmo semanal, incluindo os casos sem dados.
-- **Resumo diário e WhatsApp:** prazos, novidades, vagas paradas e números do resumo; o e-mail
+- **Resumo diário e WhatsApp:** prazos, pendências, novidades, vagas paradas e números do resumo; o e-mail
   escapa o texto do usuário; os comandos do assistente, a vinculação por código, a empresa
   citada, a mensagem encaminhada que vira sugestão, mensagens repetidas ignoradas, a assinatura da
   Meta e as rotas `/api/report` e `/api/whatsapp/webhook`.
@@ -831,6 +835,12 @@ com variáveis de ambiente falsas (o build não acessa o Supabase).
 Quatro testes com [Playwright](https://playwright.dev), em [e2e/demo.spec.ts](e2e/demo.spec.ts),
 usando a conta demo num navegador de verdade: entrar pela demonstração, criar uma candidatura,
 arrastar um card no Kanban (e conferir depois de recarregar) e baixar o CSV.
+
+Outros testes criam uma conta comum a cada rodada: [vagas.spec.ts](e2e/vagas.spec.ts) (vagas
+encerradas e correção do currículo), [caixa-de-entrada.spec.ts](e2e/caixa-de-entrada.spec.ts)
+(escolher a candidatura, ignorar em lote e script parado) e
+[candidatura.spec.ts](e2e/candidatura.spec.ts) (pendências). Eles guardam prints em
+`test-results/prints`, que o CI publica no artefato `relatorio-playwright`.
 
 **Nunca usam o banco de produção.** Rodam contra um **Supabase local**, que a
 [CLI](https://supabase.com/docs/guides/local-development) sobe no Docker com as migrations do

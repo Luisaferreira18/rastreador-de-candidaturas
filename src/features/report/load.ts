@@ -57,7 +57,7 @@ export async function loadSnapshotForUser(supabase: SupabaseClient<Database>, us
     supabase.from("stage_history").select("application_id, from_stage, to_stage, changed_at").eq("user_id", userId),
     supabase
       .from("tasks")
-      .select("application_id, concurso_id, title, due_date")
+      .select("application_id, concurso_id, title, due_date, kind")
       .eq("user_id", userId)
       .eq("done", false),
     supabase

@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Globe,
   History,
+  Hand,
   ListTodo,
   MapPin,
   NotebookPen,
@@ -170,6 +171,17 @@ async function ApplicationDetail({ params }: { params: Promise<{ id: string }> }
                   Nada anotado ainda. Use este espaço para contatos, impressões das entrevistas e requisitos da vaga.
                 </p>
               )}
+            </CardContent>
+          </Card>
+
+          <Card id="pendencias">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <Hand className="size-4 text-muted-foreground" /> Depende de você
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <TaskList kind="pendencia" parent={{ applicationId: application.id }} tasks={tasks} today={today} />
             </CardContent>
           </Card>
 

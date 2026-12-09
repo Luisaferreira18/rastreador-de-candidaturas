@@ -176,8 +176,8 @@ describe("CSV dos concursos", () => {
         { id: "h2", concurso_id: "c1", user_id: "u1", from_stage: "acompanhando", to_stage: "taxa_paga", changed_at: "2026-10-20T13:00:00Z" },
       ],
       tasks: [
-        { id: "t1", application_id: null, concurso_id: "c1", user_id: "u1", title: "Simulado", due_date: "2026-11-05", done: false, completed_at: null, created_at: "" },
-        { id: "t2", application_id: "a1", concurso_id: null, user_id: "u1", title: "De outra candidatura", due_date: null, done: false, completed_at: null, created_at: "" },
+        { id: "t1", application_id: null, concurso_id: "c1", user_id: "u1", title: "Simulado", due_date: "2026-11-05", done: false, kind: "passo", completed_at: null, created_at: "" },
+        { id: "t2", application_id: "a1", concurso_id: null, user_id: "u1", title: "De outra candidatura", due_date: null, done: false, kind: "passo", completed_at: null, created_at: "" },
       ],
     });
     const lines = csv.replace(/^﻿/, "").trim().split("\r\n");

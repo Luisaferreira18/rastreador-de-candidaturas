@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import type { Task } from "@/features/applications/types";
 import { formatDate, formatRelativeDay } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type { TaskKind } from "@/types/database";
 import { createTask, deleteTask, setTaskDone } from "../actions";
 import { parentColumns, taskFormSchema, type TaskFormValues, type TaskParent } from "../schema";
 import { dueStatus } from "../upcoming";
@@ -39,18 +40,45 @@ function sortTasks(tasks: Task[]): Task[] {
   );
 }
 
-/** Próximos passos de uma candidatura ou de um concurso: criar, concluir e excluir, com resposta instantânea. */
+const TEXTS = {
+  passo: {
+    empty: "Nenhum próximo passo",
+    hint: 'Anote o que precisa fazer, como "entregar o case até sexta".',
+    placeholder: "Novo próximo passo…",
+    label: "Novo próximo passo",
+    pending: "próximos passos pendentes",
+    added: "Próximo passo adicionado.",
+    examples: [],
+  },
+  pendencia: {
+    empty: "Nada dependendo de você",
+    hint: "Anote o que a empresa espera de você. Aparece no painel e no resumo diário, mesmo sem prazo.",
+    placeholder: "Nova pendência…",
+    label: "Nova pendência",
+    pending: "pendências",
+    added: "Pendência adicionada.",
+    examples: ["Anexar portfólio em PDF", "Dar consentimento LGPD", "Fazer teste de perfil"],
+  },
+} as const satisfies Record<TaskKind, unknown>;
+
+/**
+ * Próximos passos ou pendências de uma candidatura ou de um concurso: criar,
+ * concluir e excluir, com resposta instantânea.
+ */
 export function TaskList({
   parent,
   tasks,
   today,
-  emptyHint = 'Anote o que precisa fazer, como "entregar o case até sexta".',
+  kind = "passo",
+  emptyHint,
 }: {
   parent: TaskParent;
   tasks: Task[];
   today: string;
+  kind?: TaskKind;
   emptyHint?: string;
 }) {
+  const texts = TEXTS[kind];
   const [optimisticTasks, applyOptimistic] = useOptimistic(tasks, (current: Task[], action: OptimisticAction) => {
     switch (action.type) {
       case "add":
@@ -68,6 +96,7 @@ export function TaskList({
     handleSubmit,
     reset,
     setFocus,
+    setValue,
     formState: { errors },
   } = useForm<TaskFormValues>({
     resolver: zodResolver(taskFormSchema),
@@ -87,16 +116,17 @@ export function TaskList({
           done: false,
           completed_at: null,
           created_at: new Date().toISOString(),
+          kind,
         },
       });
-      const result = await createTask(parent, values);
+      const result = await createTask(parent, values, kind);
       if (!result.ok) {
         toast.error(result.error);
         return;
       }
       reset();
       setFocus("title");
-      toast.success("Próximo passo adicionado.");
+      toast.success(texts.added);
     });
   });
 
@@ -118,7 +148,7 @@ export function TaskList({
     });
   }
 
-  const sorted = sortTasks(optimisticTasks);
+  const sorted = sortTasks(optimisticTasks.filter((task) => task.kind === kind));
   const pending = sorted.filter((task) => !task.done).length;
 
   return (
@@ -126,12 +156,12 @@ export function TaskList({
       {sorted.length === 0 ? (
         <EmptyState
           icon={ListTodo}
-          title="Nenhum próximo passo"
-          description={emptyHint}
+          title={texts.empty}
+          description={emptyHint ?? texts.hint}
           compact
         />
       ) : (
-        <ul className="divide-y rounded-lg border" aria-label={`${pending} próximos passos pendentes`}>
+        <ul className="divide-y rounded-lg border" aria-label={`${pending} ${texts.pending}`}>
           {sorted.map((task) => {
             const status = dueStatus(task, today);
             const temporary = task.id.startsWith("temp-");
@@ -183,8 +213,8 @@ export function TaskList({
         <div className="flex flex-col gap-2 sm:flex-row">
           <Input
             {...register("title")}
-            placeholder="Novo próximo passo…"
-            aria-label="Novo próximo passo"
+            placeholder={texts.placeholder}
+            aria-label={texts.label}
             aria-invalid={errors.title ? true : undefined}
             className="h-8 flex-1"
             disabled={adding}
@@ -193,7 +223,7 @@ export function TaskList({
             <Input
               {...register("dueDate")}
               type="date"
-              aria-label="Prazo"
+              aria-label={kind === "pendencia" ? "Prazo da pendência" : "Prazo"}
               className="h-8 w-full sm:w-38"
               disabled={adding}
             />
@@ -203,6 +233,25 @@ export function TaskList({
             </Button>
           </div>
         </div>
+        {texts.examples.length > 0 && (
+          <div role="group" className="flex flex-wrap gap-1.5" aria-label="Exemplos">
+            {texts.examples.map((example) => (
+              <Button
+                key={example}
+                type="button"
+                variant="outline"
+                size="xs"
+                disabled={adding}
+                onClick={() => {
+                  setValue("title", example);
+                  setFocus("title");
+                }}
+              >
+                {example}
+              </Button>
+            ))}
+          </div>
+        )}
         {(errors.title || errors.dueDate) && (
           <p role="alert" className="text-xs font-medium text-destructive">
             {errors.title?.message ?? errors.dueDate?.message}

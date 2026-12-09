@@ -11,6 +11,7 @@ import type { ConcursoStageKey } from "@/lib/concurso-stages";
 import { addDaysISO, diffDaysISO, timestampToISODate } from "@/lib/format";
 import type { Platform } from "@/lib/options";
 import { getStage, isActiveStage, type StageKey } from "@/lib/stages";
+import type { TaskKind } from "@/types/database";
 
 /** Os dados necessários para o relatório (vêm do banco por qualquer um dos caminhos). */
 export type ReportSnapshot = {
@@ -26,7 +27,7 @@ export type ReportSnapshot = {
   }[];
   history: { application_id: string; from_stage: StageKey | null; to_stage: StageKey; changed_at: string }[];
   /** Só tarefas pendentes, de candidaturas ou de concursos. */
-  tasks: { application_id: string | null; concurso_id?: string | null; title: string; due_date: string | null }[];
+  tasks: { application_id: string | null; concurso_id?: string | null; title: string; due_date: string | null; kind?: TaskKind }[];
   pendingSuggestions: number;
   /** Vagas sugeridas nas últimas 24 horas: as 5 de nota mais alta e o total. */
   newLeads: ReportLead[];
@@ -46,6 +47,8 @@ export type ReportConcursoLead = { organ: string; role: string | null; url: stri
 
 /** `company` é a empresa da candidatura ou o órgão do concurso. */
 export type ReportTask = { title: string; company: string; dueDate: string };
+/** O que depende da pessoa: aparece mesmo sem prazo. */
+export type ReportPendencia = { title: string; company: string; dueDate: string | null };
 export type ReportChange = { company: string; roleTitle: string; from: StageKey | null; to: StageKey; at: string };
 export type ReportStale = { company: string; stage: StageKey; days: number };
 
@@ -55,6 +58,7 @@ export type DailyReport = {
   overdue: ReportTask[];
   dueToday: ReportTask[];
   dueSoon: ReportTask[];
+  pendencias: ReportPendencia[];
   changes: ReportChange[];
   stale: ReportStale[];
   pendingSuggestions: number;
@@ -85,7 +89,18 @@ export function buildDailyReport(snapshot: ReportSnapshot, today: string): Daily
     if (task.concurso_id) return concursosById.get(task.concurso_id)?.organ ?? null;
     return null;
   };
+  const pendencias: ReportPendencia[] = snapshot.tasks
+    .flatMap((task) => {
+      if (task.kind !== "pendencia") return [];
+      // Candidatura encerrada não espera mais nada de ninguém.
+      const application = task.application_id ? byId.get(task.application_id) : undefined;
+      if (application && getStage(application.stage).kind === "final") return [];
+      const company = parentName(task);
+      return company === null ? [] : [{ title: task.title, company, dueDate: task.due_date }];
+    })
+    .sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"));
   const datedTasks = snapshot.tasks.flatMap((task, index) => {
+    if (task.kind === "pendencia") return [];
     const company = parentName(task);
     return company === null ? [] : [{ id: String(index), title: task.title, due_date: task.due_date, done: false, company }];
   });
@@ -148,6 +163,7 @@ export function buildDailyReport(snapshot: ReportSnapshot, today: string): Daily
   const headlineParts = [
     dueToday.length > 0 && plural(dueToday.length, "prazo hoje", "prazos hoje"),
     overdue.length > 0 && plural(overdue.length, "atrasado", "atrasados"),
+    pendencias.length > 0 && plural(pendencias.length, "pendência sua", "pendências suas"),
     changes.length > 0 && plural(changes.length, "novidade", "novidades"),
     snapshot.pendingSuggestions > 0 && plural(snapshot.pendingSuggestions, "sugestão para conferir", "sugestões para conferir"),
     snapshot.newLeadsCount > 0 && plural(snapshot.newLeadsCount, "vaga nova para você", "vagas novas para você"),
@@ -160,6 +176,7 @@ export function buildDailyReport(snapshot: ReportSnapshot, today: string): Daily
     overdue.length +
       dueToday.length +
       dueSoon.length +
+      pendencias.length +
       changes.length +
       stale.length +
       snapshot.pendingSuggestions +
@@ -174,6 +191,7 @@ export function buildDailyReport(snapshot: ReportSnapshot, today: string): Daily
     overdue,
     dueToday,
     dueSoon,
+    pendencias,
     changes,
     stale,
     pendingSuggestions: snapshot.pendingSuggestions,

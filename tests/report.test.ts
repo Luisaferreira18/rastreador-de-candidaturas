@@ -60,6 +60,37 @@ describe("relatório diário", () => {
     expect(report.isEmpty).toBe(false);
   });
 
+  it("pendências: as com prazo primeiro, as sem prazo também, e nada de candidatura encerrada", () => {
+    const withPendencias = buildDailyReport(
+      {
+        ...snapshot,
+        tasks: [
+          ...snapshot.tasks,
+          { application_id: "a2", title: "Dar consentimento <LGPD>", due_date: null, kind: "pendencia" },
+          { application_id: "a1", title: "Anexar 2 cases em PDF", due_date: "2026-10-21", kind: "pendencia" },
+          // a4 foi reprovada: não espera mais nada.
+          { application_id: "a4", title: "Fazer teste de perfil", due_date: "2026-10-20", kind: "pendencia" },
+        ],
+      },
+      TODAY,
+    );
+    expect(withPendencias.pendencias).toEqual([
+      { title: "Anexar 2 cases em PDF", company: "Nuvem Pay", dueDate: "2026-10-21" },
+      { title: "Dar consentimento <LGPD>", company: "Sol Nascente", dueDate: null },
+    ]);
+    // Não repete nos prazos.
+    expect(withPendencias.dueSoon.map((task) => task.title)).toEqual(["Estudar a empresa"]);
+    expect(withPendencias.headline).toBe("1 prazo hoje, 1 atrasado, 2 pendências suas, 2 novidades, 2 sugestões para conferir");
+
+    const email = renderReportEmail(withPendencias, "https://rastreador.app");
+    expect(email.html).toContain("Depende de você");
+    expect(email.html).toContain("Dar consentimento &lt;LGPD&gt;");
+    expect(email.html).toContain("Sem prazo");
+    expect(renderReportText(withPendencias, "https://rastreador.app", { bold: true })).toContain(
+      "*Depende de você*\n• Anexar 2 cases em PDF · Nuvem Pay: amanhã, 21/10/2026\n• Dar consentimento <LGPD> · Sol Nascente: sem prazo",
+    );
+  });
+
   it("dia sem nada: manchete tranquila", () => {
     const empty = buildDailyReport(
       {

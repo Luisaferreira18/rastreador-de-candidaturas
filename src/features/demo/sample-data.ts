@@ -7,7 +7,7 @@
 import { addDaysISO } from "@/lib/format";
 import type { JobType, Platform, Priority, WorkModel } from "@/lib/options";
 import type { StageKey } from "@/lib/stages";
-import type { TablesInsert } from "@/types/database";
+import type { TablesInsert, TaskKind } from "@/types/database";
 
 type SampleApplication = {
   company: string;
@@ -23,7 +23,7 @@ type SampleApplication = {
   notes?: string;
   /** Etapas percorridas, com "há quantos dias" cada mudança aconteceu. */
   path: [StageKey, number][];
-  tasks?: { title: string; dueInDays: number | null; done?: boolean }[];
+  tasks?: { title: string; dueInDays: number | null; done?: boolean; kind?: TaskKind }[];
 };
 
 const SAMPLES: SampleApplication[] = [
@@ -53,7 +53,10 @@ const SAMPLES: SampleApplication[] = [
     salary: 2500,
     priority: "alta",
     path: [["enviada", 21], ["teste_online", 15], ["entrevista_rh", 6]],
-    tasks: [{ title: "Preparar perguntas sobre o time de dados", dueInDays: 1 }],
+    tasks: [
+      { title: "Preparar perguntas sobre o time de dados", dueInDays: 1 },
+      { title: "Anexar 2 cases em PDF", dueInDays: 2, kind: "pendencia" },
+    ],
   },
   {
     company: "Verde Agro Tech",
@@ -65,7 +68,10 @@ const SAMPLES: SampleApplication[] = [
     priority: "media",
     notes: "Case: criar uma tela de monitoramento de lavouras em React.",
     path: [["enviada", 14], ["dinamica_case", 7]],
-    tasks: [{ title: "Entregar o case de front-end", dueInDays: 3 }],
+    tasks: [
+      { title: "Entregar o case de front-end", dueInDays: 3 },
+      { title: "Dar consentimento LGPD na plataforma", dueInDays: null, kind: "pendencia" },
+    ],
   },
   {
     company: "Lumen Saúde",
@@ -438,6 +444,7 @@ export function buildSampleData(userId: string, today: string, newId: () => stri
         title: task.title,
         due_date: task.dueInDays === null ? null : addDaysISO(today, task.dueInDays),
         done: task.done ?? false,
+        kind: task.kind ?? "passo",
       });
     }
   });

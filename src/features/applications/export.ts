@@ -39,7 +39,7 @@ export function buildApplicationsCsv(data: {
     const tasks = (tasksByApplication.get(application.id) ?? [])
       .map((task) => {
         const due = task.due_date ? ` (até ${formatDate(task.due_date)})` : "";
-        return `${task.done ? "[feita] " : ""}${task.title}${due}`;
+        return `${task.done ? "[feita] " : ""}${task.kind === "pendencia" ? "[pendência] " : ""}${task.title}${due}`;
       })
       .join(" | ");
     const timeline = (historyByApplication.get(application.id) ?? [])

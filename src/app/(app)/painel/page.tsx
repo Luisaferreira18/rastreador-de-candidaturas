@@ -14,6 +14,7 @@ import { ConversionList } from "@/features/dashboard/components/conversion-list"
 import { FunnelChart } from "@/features/dashboard/components/funnel-chart";
 import { PlatformBars } from "@/features/dashboard/components/platform-bars";
 import { StatTile } from "@/features/dashboard/components/stat-tile";
+import { PendenciaList } from "@/features/dashboard/components/pendencia-list";
 import { UpcomingDeadlines } from "@/features/dashboard/components/upcoming-deadlines";
 import { WeeklyPanel } from "@/features/dashboard/components/weekly-panel";
 import { computeDashboardMetrics, weeklyApplications } from "@/features/dashboard/metrics";
@@ -153,9 +154,28 @@ async function DashboardContent() {
           </div>
         </div>
 
-        <DeadlinesCard data={data} today={today} className="lg:sticky lg:top-6" />
+        <div className="space-y-6 lg:sticky lg:top-6">
+          <PendenciasCard data={data} today={today} />
+          <DeadlinesCard data={data} today={today} />
+        </div>
       </div>
     </div>
+  );
+}
+
+/** Só aparece quando há algo esperando pela pessoa. */
+function PendenciasCard({ data, today }: { data: DashboardData; today: string }) {
+  if (data.pendencias.length === 0) return null;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Depende de você</CardTitle>
+        <CardDescription>O que falta da sua parte para cada candidatura andar.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <PendenciaList tasks={data.pendencias} today={today} />
+      </CardContent>
+    </Card>
   );
 }
 

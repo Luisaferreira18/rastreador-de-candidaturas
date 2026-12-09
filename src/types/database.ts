@@ -178,6 +178,8 @@ type ResumeRow = {
   uploaded_at: string;
 };
 
+export type TaskKind = "passo" | "pendencia";
+
 type JobLeadRow = {
   id: string;
   user_id: string;
@@ -326,8 +328,11 @@ export type Database = {
           done: boolean;
           completed_at: string | null;
           created_at: string;
+          /** pendencia: depende da pessoa para a candidatura andar. */
+          kind: TaskKind;
         };
         Insert: {
+          kind?: TaskKind;
           id?: string;
           application_id?: string | null;
           concurso_id?: string | null;
@@ -339,6 +344,7 @@ export type Database = {
           created_at?: string;
         };
         Update: {
+          kind?: TaskKind;
           id?: string;
           application_id?: string | null;
           concurso_id?: string | null;
