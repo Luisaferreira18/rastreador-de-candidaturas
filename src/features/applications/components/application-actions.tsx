@@ -80,6 +80,7 @@ export function ApplicationActions({
                 previousStage: previous,
                 previousPosition: position,
                 previousStageChangedAt: stageChangedAt,
+                clearAppliedAt: result.data.appliedAtSet,
               });
               if (!undo.ok) {
                 setCurrentStage(next);

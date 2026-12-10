@@ -49,9 +49,16 @@ const REJECTION: Rule = {
     /(seu perfil|sua candidatura) nao (foi selecionad|avancou|seguira|sera considerad)/,
     /decidimos (nao (seguir|avancar|prosseguir)|seguir com outr)/,
     /processo( seletivo)? (foi )?(encerrado|finalizado) para (voce|sua candidatura)/,
+    /seu perfil nao (se alinha|esta alinhad|e compativel)/,
     /not (be )?moving forward|decided to (move|proceed|go) forward with other|regret to inform/,
   ],
-  weak: [/infelizmente/, /vaga (foi )?(encerrada|cancelada|congelada)/, /unfortunately/],
+  weak: [
+    /infelizmente/,
+    /vagas? (foi |foram )?(encerrada|cancelada|congelada)/,
+    /(posicao|posicoes|vagas?)\b[^.!?\n]{0,120} (foi|foram) (fechad|encerrad|preenchid)/,
+    /processo( seletivo)? (foi )?(encerrado|finalizado)/,
+    /unfortunately/,
+  ],
 };
 
 const APPROVAL: Rule = {
@@ -79,11 +86,12 @@ const CONFIRMATION: Rule = {
   kind: "confirmacao",
   strong: [
     /recebemos (a )?sua (candidatura|inscricao|aplicacao)/,
-    /(candidatura|inscricao|aplicacao) (foi )?(enviada|recebida|realizada|confirmada|concluida|registrada) (com sucesso|para)/,
-    /sua (candidatura|inscricao) (foi )?(enviada|recebida|realizada|confirmada|concluida|registrada)/,
+    /(candidatura|inscricao|aplicacao) (foi )?(enviada|recebida|realizada|confirmada|concluida|registrada|efetuada) (com sucesso|para)/,
+    /sua (candidatura|inscricao) (foi )?(enviada|recebida|realizada|confirmada|concluida|registrada|efetuada)/,
     /obrigad[oa] (por|pela) (se candidatar|sua candidatura|sua inscricao|candidatar-se)/,
     /voce se candidatou/,
     /your application (was|has been) (sent|received|submitted)|application received|thank you for applying/,
+    /\bwe(?: have|['’]ve)? received your application|thank(?:s| you) for submitting (?:an|your) application/,
   ],
 };
 
@@ -189,12 +197,34 @@ export function isNoiseMessage(sender: Sender, subject: string): boolean {
   return PRIVACY_NOTICE.test(value) && !STAGE_IN_SUBJECT.test(value);
 }
 
+/**
+ * Lembrete da Gupy a quem começou e não terminou ("Inscrição recebida para a
+ * vaga X", com "ainda não finalizou a sua candidatura" no texto): a empresa
+ * ainda não recebeu nada.
+ */
+const UNFINISHED =
+  /nao (?:finalizou|concluiu|completou|terminou) (?:a )?(?:sua )?(?:candidatura|inscricao)|(?:candidatura|inscricao)[^.!?\n]{0,100} nao (?:finalizada|concluida)/;
+export const UNFINISHED_TASK = "Finalizar a candidatura";
+
+/** Comprovante de inscrição em concurso público: tem área própria no app, não é vaga. */
+const CONCURSO_RECEIPT = /\bconcurso(?: publico)?: |inscricao (?:no|para o) concurso/;
+/** E-mail que a própria pessoa mandou para a empresa. */
+const OWN_MESSAGE = /gostaria de me candidatar|(?:segue|envio|anexo)[^.!?\n]{0,30} meu curriculo|meu curriculo (?:segue|esta|vai)[^.!?\n]{0,20} anexo/;
+
+/** Não fala de uma candidatura a vaga, pelo remetente, pelo assunto ou pelo texto. */
+export function isOffTopic(sender: Sender, subject: string, body: string): boolean {
+  if (isNoiseMessage(sender, subject)) return true;
+  // Sem as citações: a resposta da empresa costuma trazer o e-mail da pessoa embaixo.
+  const text = normalize(withoutQuotes(body));
+  return CONCURSO_RECEIPT.test(text) || OWN_MESSAGE.test(text);
+}
+
 /** A entrevista é com o RH: aí a "técnica" citada no texto é etapa futura. */
 const RH_INTERVIEW =
   /entrevista (?:com (?:o |a |nosso |nossa )?)?(?:rh|recrutador|recrutadora|recursos humanos|people|time de pessoas|gente e gestao)|(?:conversa|bate[- ]papo) com (?:o |a )?(?:rh|recrutador|recrutadora)/;
 
 const PROCESS_WORDS =
-  /processo seletivo|candidatura|recrutamento|recrutador|recrutadora|processo de selecao|inscricao|vaga de|sua vaga|etapa/;
+  /processo seletivo|candidatura|recrutamento|recrutador|recrutadora|processo de selecao|inscricao|vaga de|sua vaga|etapa|your application/;
 /** Abertura das mensagens que a empresa manda pela Gupy a quem se candidatou: o rodapé pode divulgar "novas vagas". */
 const ABOUT_YOUR_APPLICATION = /nova mensagem referente a vaga/;
 
@@ -283,9 +313,12 @@ export function classify(
 const PLATFORMS: { pattern: RegExp; platform: Platform; name: string }[] = [
   { pattern: /gupy/, platform: "gupy", name: "gupy" },
   { pattern: /linkedin/, platform: "linkedin", name: "linkedin" },
+  // Escrevem em nome das empresas: o nome do remetente é o da plataforma.
+  { pattern: /digai/, platform: "outra", name: "digai" },
+  { pattern: /solides/, platform: "outra", name: "solides" },
   {
     pattern:
-      /kenoby|solides|inhire|pandape|vagas\.com|indeed|infojobs|catho|99jobs|ciadetalentos|ciee|nube|recrutei|abler|greenhouse|lever\.co|workday|smartrecruiters|breezy|teamtailor|jobvite|taqe|empregare/,
+      /kenoby|inhire|pandape|vagas\.com|indeed|infojobs|catho|99jobs|ciadetalentos|ciee|nube|recrutei|abler|greenhouse|lever\.co|workday|smartrecruiters|breezy|teamtailor|jobvite|taqe|empregare/,
     platform: "outra",
     name: "",
   },
@@ -354,14 +387,23 @@ function takeProperNoun(raw: string | undefined): string | undefined {
   return kept.join(" ") || undefined;
 }
 
+/** Código da vaga entre colchetes, no começo do cargo: "[ Job - 32881 ] Data Analyst Jr". */
+const JOB_CODE = /\[\s*(?:job|vaga|req|id|c[oó]d(?:igo)?)\b[^\]\d]{0,10}\d+\s*\]\s*/gi;
+
 const COMPANY_PATTERNS: RegExp[] = [
+  // Sólides: "sua candidatura em *Estágio de TI* na empresa *Vonex Telecom* foi efetuada".
+  /candidatura em [^\n]{3,120}? na empresa \*?([^\n*.,!]{2,60})/i,
+  // DigAÍ: "começou uma candidatura para Data Analyst Jr, Brazil em CI&T, pela DigAÍ".
+  /candidatura para [^\n]{3,120}? em ([^\n,]{2,60}), pela diga/i,
+  // Lever, no assunto: "We received your application for Data Analyst Jr at CI&T!".
+  /application for [^\n]{3,120}? at ([A-Z][^\n.!,]{1,60}?)(?:[.!,\n]|$)/,
   // Gupy: cabeçalho "| | # Certsys ## 12847321 - Cargo |" e rodapé "Enviado por Certsys através da Gupy".
   /\|\s*#\s*([^#|\n]{2,60}?)\s*##/,
   /enviado por ([^\n]{2,60}?) (?:através|atraves) da gupy/i,
   // Lever e Greenhouse: "Thank you for applying to CI&T", "your application to CI&T".
   /(?:applying|application) to ([A-Z][^\n.!,]{1,60}?)(?:[.!,\n]| for |$)/,
   /(?:interesse|interest) (?:na|no|in) ([A-ZÀ-Ý][^\n.!,]{1,50}?)(?:[.!,\n]|$)/,
-  /candidatura (?:foi )?enviada para (?:a |o )?([^\n.!|]{2,60})/i,
+  /candidatura (?:foi )?enviada (?:para (?:a |o )?|à |ao )([^\n.!|]{2,60})/i,
   /application was sent to ([^\n.!|]{2,60})/i,
   /processo seletivo (?:da|do|de|na|no) ([A-ZÀ-Ý0-9][^\n.,!|;:()]{1,60})/,
   /\bvaga\b[^\n]{0,80}? (?:na|no) ([A-ZÀ-Ý0-9][^\n.,!|;:()]{1,50})/,
@@ -370,6 +412,7 @@ const COMPANY_PATTERNS: RegExp[] = [
   /(?:ao|à|a) (?:time|equipe|família|familia) (?:da |do )?([A-ZÀ-Ý0-9][^\n.,!|;:()]{1,50})/,
   /(?:equipe|time) (?:de )?(?:recrutamento|talentos|pessoas|rh|gente)(?: e [a-zà-ú]+)? (?:da|do) ([A-ZÀ-Ý0-9][^\n.,!|;:()]{1,50})/,
   /bem[- ]vind[oa](?: \(a\))? (?:à|ao|a) ([A-ZÀ-Ý0-9][^\n.,!|;:()]{1,50})/,
+  /fazer parte (?:da|do) ([A-ZÀ-Ý0-9][^\n.,!|;:()]{1,50})/,
 ];
 
 export function extractCompany(subject: string, body: string, sender: Sender): string | null {
@@ -414,7 +457,21 @@ export function extractCompany(subject: string, body: string, sender: Sender): s
   return null;
 }
 
+/**
+ * LinkedIn: "Sua candidatura foi enviada à Arko", depois o cargo e a empresa de
+ * novo (em linhas separadas no e-mail, na mesma linha no trecho guardado).
+ * Grupo 1: empresa. Grupo 2: cargo.
+ */
+const LINKEDIN_ROLE =
+  /candidatura foi enviada (?:à|ao|para(?: a| o)?) ([^\n]{2,60}?)\s+(?!sua candidatura)([^\n]{3,80}?)\s+\1(?=\s|$)/i;
+
 const ROLE_PATTERNS: RegExp[] = [
+  // Gupy, candidatura não finalizada: "Você se inscreveu na vaga *Analista de Dados* ontem".
+  /se (?:inscreveu|candidatou) (?:na|à) vaga (?:de )?\*([^\n*]{3,80})\*/i,
+  // Sólides: "sua candidatura em *Estágio de TI - Desenvolvimento* na empresa".
+  /candidatura em \*?([^\n*]{3,80}?)\*? na empresa/i,
+  // "Thank you for your interest in the Junior Software Engineer (Brazil) role at Sezzle".
+  /interest in the ([^\n.!]{3,80}?) (?:role|position)\b/i,
   // Gupy, no cabeçalho: "| | # Certsys ## 12847321 - ADMINISTRADOR DE DADOS |".
   /#\s*[^#|\n]{2,60}?\s*##\s*(?:(?:\d{4,}\s*)?-\s*)?([^|\n]{3,120}?)\s*\|/,
   // Gupy: "Nova mensagem referente à vaga Analista de Dados Jr - Remoto:".
@@ -432,10 +489,12 @@ const ROLE_PATTERNS: RegExp[] = [
 
 export function extractRole(subject: string, body: string): string | null {
   const text = `${subject}\n${body}`;
-  for (const pattern of ROLE_PATTERNS) {
-    const raw = pattern.exec(text)?.[1]?.trim();
+  const found = [LINKEDIN_ROLE.exec(text)?.[2], ...ROLE_PATTERNS.map((pattern) => pattern.exec(text)?.[1])];
+  for (const raw of found.map((value) => value?.trim())) {
     if (!raw) continue;
     const role = raw
+      // Código no fim: "ANALISTA DE INOVACAO DIGITAL JR_6581 - 46230".
+      .replace(/(?:[\s_-]+\d{4,})+$/, "")
       // Destaque em texto puro: "*ADMINISTRADOR DE DADOS*".
       .replace(/[*_]+/g, "")
       .trim()
@@ -445,8 +504,9 @@ export function extractRole(subject: string, body: string): string | null {
       // Código da vaga: "12778250 - Cientista de Dados".
       .replace(/^\d{4,}\s*[-–|:]\s*/, "")
       .replace(/\s+e\s+(gostar|quer|inform|agradec|convid|pedimos|vamos|estamos|temos).*$/i, "")
+      .replace(/,\s*(?:brazil|brasil)$/i, "")
       .replace(/[\s,–-]+$/, "");
-    if (role.length >= 3 && role.length <= 80 && !/\b(processo|candidatura|etapa|seletivo)\b/i.test(normalize(role))) {
+    if (role.length >= 3 && role.length <= 80 && !/\b(processo|candidatura|etapa|seletivo)\b|^fazer parte\b|^(?:por )?aqui\b/i.test(normalize(role))) {
       return role.charAt(0).toUpperCase() + role.slice(1);
     }
   }
@@ -507,14 +567,24 @@ export function extractDueDate(text: string, receivedOn: string): string | null 
 // Trecho para mostrar na tela
 // ---------------------------------------------------------------------------
 
-function buildSnippet(body: string, subject: string): string {
-  const flat = body
+/** Sem as citações de respostas anteriores ("> ..."). */
+function withoutQuotes(body: string): string {
+  return body
     .split("\n")
-    // Remove citações de respostas anteriores ("> ...").
     .filter((line) => !line.trimStart().startsWith(">"))
-    .join(" ")
-    .replace(/\s+/g, " ")
-    .trim();
+    .join("\n");
+}
+
+/** CPF, RG e data de nascimento não ficam guardados no trecho. */
+function hideDocuments(text: string): string {
+  return text
+    .replace(/\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, "•••")
+    .replace(/\b(CPF|RG)\b([\s:*nº°.]{0,6})\d[\d.\-]{4,}(?:-?[xX])?/gi, "$1$2•••")
+    .replace(/(nascimento[\s:*]{0,5})\d{1,2}\/\d{1,2}\/\d{2,4}/gi, "$1•••");
+}
+
+function buildSnippet(body: string, subject: string): string {
+  const flat = hideDocuments(withoutQuotes(body).replace(/\s+/g, " ").trim());
   const text = flat || subject;
   return text.length > 400 ? `${text.slice(0, 397).trimEnd()}…` : text;
 }
@@ -542,13 +612,21 @@ const TASK_WITH_DATE: Partial<Record<InboxKind, string>> = {
 };
 
 export function parseMessage(message: IncomingMessage): ParsedMessage {
-  const subject = message.subject?.trim() ?? "";
-  const body = message.body ?? "";
+  const originalSubject = message.subject?.trim() ?? "";
+  const originalBody = message.body ?? "";
+  const subject = originalSubject.replace(JOB_CODE, "");
+  const body = originalBody.replace(JOB_CODE, "");
   const sender = parseSender(message.from);
-  const { kind, confidence, relevant } = classify(subject, body);
+  const classified = classify(subject, body);
+  // "Inscrição recebida" no assunto, mas a pessoa não terminou: não foi enviada.
+  const unfinished =
+    (classified.kind === "confirmacao" || classified.kind === "outro") && UNFINISHED.test(normalize(`${subject}\n${body}`));
+  const { kind, confidence, relevant } = unfinished
+    ? { kind: "outro" as const, confidence: "media" as const, relevant: true }
+    : classified;
 
   const dueDate = KINDS_WITH_DATES.has(kind) ? extractDueDate(`${subject}\n${body}`, message.receivedOn) : null;
-  const taskTitle = dueDate ? (TASK_WITH_DATE[kind] ?? KIND_INFO[kind].task) : KIND_INFO[kind].task;
+  const kindTask = dueDate ? (TASK_WITH_DATE[kind] ?? KIND_INFO[kind].task) : KIND_INFO[kind].task;
   const roleTitle = extractRole(subject, body);
   const company = extractCompany(subject, body, sender);
 
@@ -558,15 +636,15 @@ export function parseMessage(message: IncomingMessage): ParsedMessage {
     company && ((roleTitle && normalize(company) === normalize(roleTitle)) || looksLikePersonName(company)) ? null : company;
 
   return {
-    relevant: relevant && !isNoiseMessage(sender, subject),
+    relevant: relevant && !isOffTopic(sender, subject, body),
     kind,
-    stage: KIND_INFO[kind].stage,
+    stage: unfinished ? "quero_candidatar" : KIND_INFO[kind].stage,
     confidence,
     company: cleanedCompany,
     roleTitle,
     platform: detectPlatform(sender),
-    taskTitle,
+    taskTitle: unfinished ? UNFINISHED_TASK : kindTask,
     dueDate,
-    snippet: buildSnippet(body, subject),
+    snippet: buildSnippet(originalBody, originalSubject),
   };
 }

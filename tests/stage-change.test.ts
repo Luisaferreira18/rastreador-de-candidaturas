@@ -7,6 +7,7 @@ import {
   positionForIndex,
 } from "@/features/board/board-state";
 import { emptyApplicationFormValues } from "@/features/applications/schema";
+import { todayISO } from "@/lib/format";
 import { createFakeSupabase } from "./support/fake-supabase";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -33,7 +34,9 @@ describe("moveApplication (mudança de etapa)", () => {
 
     const result = await moveApplication({ id: APP_ID, stage: "entrevista_rh", position: 512 });
 
-    expect(result).toEqual({ ok: true, data: { id: APP_ID, stage: "entrevista_rh", position: 512 } });
+    expect(result).toEqual({ ok: true, data: { id: APP_ID, stage: "entrevista_rh", position: 512, appliedAtSet: false } });
+    // Só "Candidatura enviada" preenche a data: aqui não dá para saber o dia.
+    expect(fake.calls).toHaveLength(1);
     expect(fake.calls[0]).toMatchObject({
       table: "applications",
       operation: "update",
@@ -55,6 +58,19 @@ describe("moveApplication (mudança de etapa)", () => {
 
     const payload = fake.calls[0].payload as { position: number };
     expect(payload.position).toBeLessThan(0);
+  });
+
+  it("ao mover para Candidatura enviada, preenche a data de hoje só se estiver vazia", async () => {
+    const moved = { data: { id: APP_ID, stage: "enviada", position: 0 }, error: null };
+    const empty = createFakeSupabase({ "applications.update": [moved, { data: { id: APP_ID }, error: null }] });
+    vi.mocked(createClient).mockResolvedValue(empty.client as never);
+    expect(await moveApplication({ id: APP_ID, stage: "enviada" })).toMatchObject({ ok: true, data: { appliedAtSet: true } });
+    expect(empty.calls[1]).toMatchObject({ operation: "update", payload: { applied_at: todayISO() } });
+    expect(empty.calls[1].filters).toEqual([["id", APP_ID], ["user_id", USER.id], ["applied_at is", null]]);
+
+    const dated = createFakeSupabase({ "applications.update": [moved, { data: null, error: null }] });
+    vi.mocked(createClient).mockResolvedValue(dated.client as never);
+    expect(await moveApplication({ id: APP_ID, stage: "enviada" })).toMatchObject({ ok: true, data: { appliedAtSet: false } });
   });
 
   it("recusa etapa inválida sem tocar no banco", async () => {
@@ -108,6 +124,13 @@ describe("undoMoveApplication (desfazer)", () => {
       stage_changed_at: "2026-10-15T13:05:00+00:00",
     });
     expect(update.filters).toContainEqual(["stage", "proposta"]);
+  });
+
+  it("tira a data que a mudança tinha preenchido", async () => {
+    const fake = createFakeSupabase({ "applications.update": { data: { id: APP_ID }, error: null } });
+    vi.mocked(createClient).mockResolvedValue(fake.client as never);
+    await undoMoveApplication({ ...input, clearAppliedAt: true });
+    expect(fake.calls[0].payload).toMatchObject({ stage: "entrevista_tecnica", applied_at: null });
   });
 
   it("apaga do histórico o movimento por engano e o registro de volta", async () => {

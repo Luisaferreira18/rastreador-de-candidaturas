@@ -88,6 +88,10 @@ export function createFakeSupabase(responses: Partial<Record<`${string}.${Operat
         call.filters.push([`${column} is`, value]);
         return builder;
       },
+      like(column: string, value: unknown) {
+        call.filters.push([`${column} like`, value]);
+        return builder;
+      },
       lt(column: string, value: unknown) {
         call.filters.push([`${column}<`, value]);
         return builder;

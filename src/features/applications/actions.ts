@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/features/auth/session";
 import { topPosition } from "@/features/board/board-state";
 import { resumeVersionLabel } from "@/features/resume/resume";
 import { failure, friendlyDbError, success, zodFieldErrors, type ActionResult } from "@/lib/action-result";
+import { todayISO } from "@/lib/format";
 import { revalidateApp } from "@/lib/revalidate";
 import type { StageKey } from "@/lib/stages";
 import { createClient } from "@/lib/supabase/server";
@@ -114,7 +115,7 @@ export async function registerCurrentResume(id: string): Promise<ActionResult> {
  */
 export async function moveApplication(
   input: MoveApplicationInput,
-): Promise<ActionResult<{ id: string; stage: StageKey; position: number; stage_changed_at: string }>> {
+): Promise<ActionResult<{ id: string; stage: StageKey; position: number; stage_changed_at: string; appliedAtSet: boolean }>> {
   const parsed = moveApplicationSchema.safeParse(input);
   if (!parsed.success) return failure("Não foi possível mover: dados inválidos.");
 
@@ -133,8 +134,23 @@ export async function moveApplication(
   if (error) return failure(friendlyDbError(error, "Não foi possível mover a candidatura. Tente novamente."));
   if (!data) return failure(NOT_FOUND);
 
+  // Moveu para "Candidatura enviada" sem data: foi hoje. Uma data já preenchida não muda. Nas outras
+  // etapas não dá para saber o dia. Se falhar, a mudança de etapa continua valendo.
+  let appliedAtSet = false;
+  if (parsed.data.stage === "enviada") {
+    const dated = await supabase
+      .from("applications")
+      .update({ applied_at: todayISO() })
+      .eq("id", parsed.data.id)
+      .eq("user_id", user.id)
+      .is("applied_at", null)
+      .select("id")
+      .maybeSingle();
+    appliedAtSet = !dated.error && dated.data !== null;
+  }
+
   revalidateApp();
-  return success(data);
+  return success({ ...data, appliedAtSet });
 }
 
 /**
@@ -145,7 +161,7 @@ export async function moveApplication(
 export async function undoMoveApplication(input: UndoMoveInput): Promise<ActionResult> {
   const parsed = undoMoveSchema.safeParse(input);
   if (!parsed.success) return failure("Não foi possível desfazer: dados inválidos.");
-  const { id, movedTo, movedAt, previousStage, previousPosition, previousStageChangedAt } = parsed.data;
+  const { id, movedTo, movedAt, previousStage, previousPosition, previousStageChangedAt, clearAppliedAt } = parsed.data;
 
   const user = await getCurrentUser();
   if (!user) return failure(SESSION_EXPIRED);
@@ -153,7 +169,12 @@ export async function undoMoveApplication(input: UndoMoveInput): Promise<ActionR
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("applications")
-    .update({ stage: previousStage, position: previousPosition, stage_changed_at: previousStageChangedAt })
+    .update({
+      stage: previousStage,
+      position: previousPosition,
+      stage_changed_at: previousStageChangedAt,
+      ...(clearAppliedAt ? { applied_at: null } : {}),
+    })
     .eq("id", id)
     .eq("user_id", user.id)
     // Só desfaz se ninguém mudou a etapa de novo nesse meio-tempo.

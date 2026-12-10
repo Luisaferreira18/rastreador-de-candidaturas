@@ -82,6 +82,10 @@ const FOREIGN_MARKERS = [
   "madrid", "barcelona", "portugal", "lisbon", "lisboa", "france", "paris", "netherlands",
   "amsterdam", "singapore", "india", "bangalore", "canada", "toronto", "japan", "tokyo",
   "australia", "sydney", "poland", "warsaw", "israel", "tel aviv", "philippines", "manila",
+  "korea", "seoul", "china", "beijing", "shanghai", "hong kong", "taiwan", "vietnam", "thailand", "bangkok",
+  "indonesia", "jakarta", "malaysia", "kuala lumpur", "italy", "milan", "switzerland", "zurich", "sweden",
+  "stockholm", "norway", "denmark", "finland", "belgium", "romania", "hungary", "ukraine", "turkey", "istanbul",
+  "dubai", "egypt", "south africa", "nigeria", "new zealand", "costa rica", "ecuador",
 ];
 
 function containsWord(haystack: string, needle: string): boolean {

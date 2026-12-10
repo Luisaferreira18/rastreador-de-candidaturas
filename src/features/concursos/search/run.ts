@@ -170,9 +170,55 @@ export async function claimConcursoSearch(supabase: Client, userId: string, inte
   return data;
 }
 
+type StoredLead = Pick<Tables<"concurso_leads">, "id" | "notice_id" | "status" | "role" | "score" | "reasons" | "warnings">;
+
+/** Recalcula as sugestões com status "nova". As acompanhadas e as descartadas ficam como estão. */
+async function refreshNewLeads(
+  supabase: Client,
+  userId: string,
+  leads: readonly StoredLead[],
+  matches: ReadonlyMap<string, ReturnType<typeof scoreNotice>>,
+): Promise<void> {
+  const outdated: string[] = [];
+  for (const lead of leads) {
+    const match = matches.get(lead.notice_id);
+    if (lead.status !== "nova" || !match) continue;
+    if (match.excluded || match.score < MIN_CONCURSO_SCORE) {
+      outdated.push(lead.id);
+      continue;
+    }
+    const next = {
+      role: match.role?.slice(0, 200) ?? null,
+      score: match.score,
+      reasons: match.reasons.slice(0, 10),
+      warnings: match.warnings.slice(0, 10),
+    };
+    const current = { role: lead.role, score: lead.score, reasons: lead.reasons, warnings: lead.warnings };
+    if (JSON.stringify(next) === JSON.stringify(current)) continue;
+    const { error } = await supabase
+      .from("concurso_leads")
+      .update(next)
+      .eq("id", lead.id)
+      .eq("user_id", userId)
+      .eq("status", "nova");
+    if (error) throw error;
+  }
+  if (outdated.length > 0) {
+    const { error } = await supabase
+      .from("concurso_leads")
+      .delete()
+      .in("id", outdated)
+      .eq("user_id", userId)
+      .eq("status", "nova");
+    if (error) throw error;
+  }
+}
+
 /**
  * Dá a nota dos editais recentes do catálogo para o perfil e grava as
- * sugestões novas. Edital já sugerido (mesmo descartado) não volta.
+ * sugestões novas. Edital já sugerido (mesmo descartado) não volta, mas as
+ * sugestões ainda não vistas são recalculadas: mudou o perfil, a regra ou o
+ * prazo, muda a nota, e a que não combina mais sai da lista.
  */
 export async function scoreForUser(
   supabase: Client,
@@ -198,14 +244,15 @@ export async function scoreForUser(
       .gte("found_at", since)
       .order("found_at", { ascending: false })
       .limit(2000),
-    supabase.from("concurso_leads").select("notice_id").eq("user_id", userId).limit(10_000),
+    supabase.from("concurso_leads").select("id, notice_id, status, role, score, reasons, warnings").eq("user_id", userId).limit(10_000),
   ]);
   if (catalog.error) throw catalog.error;
   if (existing.error) throw existing.error;
 
   const seen = new Set((existing.data ?? []).map((lead) => lead.notice_id));
-  const scored = (catalog.data ?? [])
-    .map((row) => ({ row, match: scoreNotice(rowToNotice(row), profile, today) }))
+  const all = (catalog.data ?? []).map((row) => ({ row, match: scoreNotice(rowToNotice(row), profile, today) }));
+  await refreshNewLeads(supabase, userId, existing.data ?? [], new Map(all.map(({ row, match }) => [row.id, match])));
+  const scored = all
     .filter((item): item is { row: NoticeRow; match: Extract<ReturnType<typeof scoreNotice>, { excluded: false }> } =>
       !item.match.excluded && item.match.score >= MIN_CONCURSO_SCORE,
     )
