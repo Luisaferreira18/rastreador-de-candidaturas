@@ -44,7 +44,9 @@ export type KanbanConfig<K extends string, T extends BoardCard<K>> = {
   /** Nome curto do card, para avisos e leitores de tela ("Banco Aurora"). */
   nameOf: (card: T) => string;
   renderCard: (card: T, options: CardRenderOptions<K>) => ReactNode;
-  move: (input: { id: string; stage: K; position: number }) => Promise<ActionResult<{ stage_changed_at: string }>>;
+  move: (input: { id: string; stage: K; position: number }) => Promise<
+    ActionResult<{ stage_changed_at: string; /** Só nas candidaturas: a mudança preencheu a data. */ appliedAtSet?: boolean }>
+  >;
   undo: (input: {
     id: string;
     movedTo: K;
@@ -52,5 +54,6 @@ export type KanbanConfig<K extends string, T extends BoardCard<K>> = {
     previousStage: K;
     previousPosition: number;
     previousStageChangedAt: string;
+    clearAppliedAt?: boolean;
   }) => Promise<ActionResult>;
 };

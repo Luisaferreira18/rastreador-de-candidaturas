@@ -165,6 +165,8 @@ export const undoMoveSchema = z.object({
   previousStage: z.enum(STAGE_KEYS),
   previousPosition: z.number().finite(),
   previousStageChangedAt: z.iso.datetime({ offset: true }),
+  /** A mudança preencheu a data da candidatura: desfazer tira a data. */
+  clearAppliedAt: z.boolean().optional(),
 });
 
 export type UndoMoveInput = z.infer<typeof undoMoveSchema>;

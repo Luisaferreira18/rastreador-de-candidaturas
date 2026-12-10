@@ -13,7 +13,7 @@
  */
 const SENDERS = [
   // Plataformas brasileiras
-  "gupy.io", "gupy.com.br", "digai.ai", "kenoby.com", "solides.com.br", "inhire.com.br", "pandape", "vagas.com.br",
+  "gupy.io", "gupy.com.br", "digai.ai", "kenoby.com", "solides.com.br", "solides.com", "inhire.com.br", "inhire.app", "pandape", "vagas.com.br",
   "infojobs", "catho", "99jobs", "ciee", "nube", "recrutei", "abler", "taqe", "empregare", "ciadetalentos",
   "quickin", "selecty", "trampos",
   // Sistemas internacionais usados por empresas no Brasil
@@ -25,7 +25,7 @@ const SENDERS = [
 /** Busca do Gmail: plataformas de recrutamento ou assuntos típicos de processos. */
 export const GMAIL_QUERY =
   `(from:(${SENDERS.join(" OR ")}) OR subject:(candidatura OR "processo seletivo" OR entrevista ` +
-  `OR "teste online" OR inscrição OR vaga OR proposta OR recrutamento OR seleção))`;
+  `OR "teste online" OR inscrição OR vaga OR proposta OR recrutamento OR seleção OR application)) -from:me`;
 
 /** Sobe quando o script muda de um jeito que pede para colar de novo. */
 export const SCRIPT_VERSION = 3;

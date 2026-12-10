@@ -13,6 +13,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { Database, Tables } from "@/types/database";
 import { parseMessage } from "./parser";
 import { similarItems, type BatchBy } from "./batch";
+import { reevaluate } from "./reevaluate";
 import { planInboxItem, type InboxPlan, type PlanOverrides } from "./plan";
 
 type Client = SupabaseClient<Database>;
@@ -202,6 +203,62 @@ export async function ignoreSimilarInboxItems(itemId: string, by: BatchBy): Prom
   return success({ count: data?.length ?? 0 });
 }
 
+/** Começo do motivo gravado quando a confirmação foi resolvida sem achar a empresa (ver planInboxItem). */
+const LOST_COMPANY = "Não deu para saber a empresa%";
+
+/**
+ * Relê com as regras atuais o que está pendente e as confirmações que foram
+ * resolvidas sozinhas sem virar candidatura por faltar a empresa: se agora a
+ * empresa aparece, elas voltam para a fila.
+ */
+async function refreshStoredItems(supabase: Client, userId: string): Promise<boolean> {
+  const [pending, lost] = await Promise.all([
+    supabase.from("inbox_items").select("*").eq("user_id", userId).eq("status", "pendente").limit(200),
+    supabase
+      .from("inbox_items")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("status", "aplicada")
+      .eq("auto_applied", true)
+      .is("application_id", null)
+      .like("resolution", LOST_COMPANY)
+      .limit(50),
+  ]);
+  if (pending.error) throw pending.error;
+  if (lost.error) throw lost.error;
+
+  let changed = false;
+  const save = async (item: InboxItem, patch: Database["public"]["Tables"]["inbox_items"]["Update"]) => {
+    const { error } = await supabase
+      .from("inbox_items")
+      .update(patch)
+      .eq("id", item.id)
+      .eq("user_id", userId)
+      .eq("status", item.status);
+    if (error) throw error;
+    changed = true;
+  };
+
+  for (const item of pending.data ?? []) {
+    const result = reevaluate(item);
+    if (result?.action === "atualizar") await save(item, result.patch);
+    if (result?.action === "ignorar") {
+      await save(item, {
+        status: "ignorada",
+        resolution: "Ignorada: não é sobre uma candidatura",
+        auto_applied: true,
+        resolved_at: new Date().toISOString(),
+      });
+    }
+  }
+  for (const item of lost.data ?? []) {
+    const result = reevaluate(item);
+    if (result?.action !== "atualizar" || !result.patch.company) continue;
+    await save(item, { ...result.patch, status: "pendente", resolution: null, auto_applied: false, resolved_at: null });
+  }
+  return changed;
+}
+
 /**
  * Aplica sozinho o que é inequívoco (confirmações de inscrição e reprovações
  * com frase clara), se a pessoa deixou a automação ligada. Chamada quando o
@@ -216,6 +273,8 @@ export async function processInbox(): Promise<ActionResult<{ applied: { summary:
     const { data: settings } = await supabase.from("user_settings").select("auto_apply").eq("user_id", user.id).maybeSingle();
     if (settings && !settings.auto_apply) return success({ applied: [] });
 
+    const refreshed = await refreshStoredItems(supabase, user.id);
+
     const { data: items, error } = await supabase
       .from("inbox_items")
       .select("*")
@@ -225,7 +284,10 @@ export async function processInbox(): Promise<ActionResult<{ applied: { summary:
       .order("received_at", { ascending: true })
       .limit(20);
     if (error) throw error;
-    if (!items?.length) return success({ applied: [] });
+    if (!items?.length) {
+      if (refreshed) revalidateApp();
+      return success({ applied: [] });
+    }
 
     const applications = await loadApplications(supabase, user.id);
     const applied: { summary: string; applicationId: string }[] = [];

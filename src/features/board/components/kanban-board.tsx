@@ -144,6 +144,7 @@ export function KanbanBoard<K extends string, T extends BoardCard<K>>({
                   previousStage: previous.stage,
                   previousPosition: previous.position,
                   previousStageChangedAt: previous.stageChangedAt,
+                  clearAppliedAt: result.data.appliedAtSet,
                 });
                 if (!undo.ok) toast.error(undo.error);
                 else toast.success("Movimento desfeito.");

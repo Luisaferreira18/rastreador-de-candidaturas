@@ -32,6 +32,9 @@ export type Seniority = "junior" | "pleno" | "senior" | "lideranca" | null;
 const ROLE_WORD =
   "(?:developer|desenvolvedor[a]?|engineer|engenheir[oa]|analyst|analista|programador[a]?|consultant|consultor[a]?|architect|arquitet[oa]|dev)";
 
+const STACK_WORD =
+  "(?:data|software|cloud|java|sap|back-?end|front-?end|full-?stack|mobile|web|python|react|node(?:\\.?js)?|android|ios|devops|qa|ai|ml)";
+
 /**
  * Cargos que pedem experiência mesmo sem o nível escrito: "Master" (nível da
  * CI&T e de outras consultorias) junto de um cargo, arquiteto e consultor.
@@ -39,7 +42,7 @@ const ROLE_WORD =
  * Master" e "Master Matriz" (nomes de empresa) e "consultoria".
  */
 const IMPLIED_SENIOR = [
-  new RegExp(`(?<!\\b(?:de|em|of|in)\\s)\\bmaster (?:data |software |cloud |java |sap )?${ROLE_WORD}`),
+  new RegExp(`(?<!\\b(?:de|em|of|in)\\s)\\bmaster (?:${STACK_WORD} ){0,2}${ROLE_WORD}`),
   new RegExp(`\\b${ROLE_WORD}\\b[^|–-]{0,30}(?<!\\b(?:de|em|of|in)\\s)\\bmaster\\b`),
   /\barquitet[oa]s?\b|\barchitects?\b/,
   /\bconsult(?:or|ora|ores|oras|ant|ants)\b/,

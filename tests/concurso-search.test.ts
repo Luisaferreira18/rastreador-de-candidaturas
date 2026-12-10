@@ -304,6 +304,28 @@ describe("busca e sugestões", () => {
     expect(seen.calls.some((call) => call.table === "concurso_leads" && call.operation === "upsert")).toBe(false);
   });
 
+  it("recalcula as sugestões novas e tira as que não combinam mais, sem mexer nas outras", async () => {
+    const lead = { id: "l1", notice_id: catalogRow.id, status: "nova", role: "Nota antiga", score: 86, reasons: [], warnings: [] };
+    const run = async (status: string, areas: string[]) => {
+      const fake = createFakeSupabase({
+        "concurso_notices.select": { data: [catalogRow], error: null },
+        "concurso_leads.select": { data: [{ ...lead, status }], error: null },
+      });
+      await scoreForUser(fake.client as never, USER.id, { ...profileRow, areas } as never, { today: TODAY });
+      return fake.calls.filter((call) => call.table === "concurso_leads" && call.operation !== "select");
+    };
+
+    const [update] = await run("nova", ["TI"]);
+    expect(update).toMatchObject({ operation: "update" });
+    expect((update.payload as { role: string }).role).not.toBe("Nota antiga");
+
+    const [removed] = await run("nova", ["saude"]);
+    expect(removed).toMatchObject({ operation: "delete", filters: [["id", ["l1"]], ["user_id", USER.id], ["status", "nova"]] });
+
+    expect(await run("descartada", ["saude"])).toEqual([]);
+    expect(await run("acompanhando", ["TI"])).toEqual([]);
+  });
+
   it("uma fonte fora do ar não impede a outra", async () => {
     const zip = zipSync({ "20261029/DO3/530_20261029_24474987-1.xml": strToU8(xml("edital-abertura-cgu")) });
     const page = '<a href="/documents/1/2/S03102026.zip/x?download=true">S03</a>';
