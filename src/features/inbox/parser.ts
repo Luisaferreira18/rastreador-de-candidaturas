@@ -460,10 +460,11 @@ export function extractCompany(subject: string, body: string, sender: Sender): s
 /**
  * LinkedIn: "Sua candidatura foi enviada à Arko", depois o cargo e a empresa de
  * novo (em linhas separadas no e-mail, na mesma linha no trecho guardado).
- * Grupo 1: empresa. Grupo 2: cargo.
+ * Grupo 1: empresa, o maior nome que se repete ("Hubble inc", não só "Hubble",
+ * que deixaria o "inc" no cargo). Grupo 2: cargo.
  */
 const LINKEDIN_ROLE =
-  /candidatura foi enviada (?:à|ao|para(?: a| o)?) ([^\n]{2,60}?)\s+(?!sua candidatura)([^\n]{3,80}?)\s+\1(?=\s|$)/i;
+  /candidatura foi enviada (?:à|ao|para(?: a| o)?) ([^\n]{2,60})\s+(?!sua candidatura)([^\n]{3,80}?)\s+\1(?=\s|$)/i;
 
 const ROLE_PATTERNS: RegExp[] = [
   // Gupy, candidatura não finalizada: "Você se inscreveu na vaga *Analista de Dados* ontem".
@@ -487,6 +488,15 @@ const ROLE_PATTERNS: RegExp[] = [
   /posição de ([^\n.!|;:()]{3,80}?)(?= (?:na|no)\b|[.!|;:\n]|$)/i,
 ];
 
+/** Trecho de frase que os padrões às vezes pegam no lugar do cargo. */
+export function isPlausibleRole(role: string): boolean {
+  return (
+    role.length >= 3 &&
+    role.length <= 80 &&
+    !/\b(processo|candidatura|etapa|seletivo)\b|^fazer parte\b|^(?:por )?aqui\b/i.test(normalize(role))
+  );
+}
+
 export function extractRole(subject: string, body: string): string | null {
   const text = `${subject}\n${body}`;
   const found = [LINKEDIN_ROLE.exec(text)?.[2], ...ROLE_PATTERNS.map((pattern) => pattern.exec(text)?.[1])];
@@ -506,7 +516,7 @@ export function extractRole(subject: string, body: string): string | null {
       .replace(/\s+e\s+(gostar|quer|inform|agradec|convid|pedimos|vamos|estamos|temos).*$/i, "")
       .replace(/,\s*(?:brazil|brasil)$/i, "")
       .replace(/[\s,–-]+$/, "");
-    if (role.length >= 3 && role.length <= 80 && !/\b(processo|candidatura|etapa|seletivo)\b|^fazer parte\b|^(?:por )?aqui\b/i.test(normalize(role))) {
+    if (isPlausibleRole(role)) {
       return role.charAt(0).toUpperCase() + role.slice(1);
     }
   }
