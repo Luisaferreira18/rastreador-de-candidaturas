@@ -586,6 +586,7 @@ describe("runSearchForUser", () => {
     use_company_boards: false,
     extra_boards: [],
     auto_search: true,
+    affirmative_groups: null,
     last_run_at: null,
     last_run_stats: null,
     created_at: "2026-10-20T00:00:00Z",

@@ -15,6 +15,7 @@ import { formatCurrency } from "@/lib/format";
 import { jobTypeLabel, workModelLabel, type JobType } from "@/lib/options";
 import { findCities, findUFs, findUFsInTitle, isBrazilLocation } from "./brazil";
 import { detectSeniority, type Seniority } from "./classify";
+import { affirmativeFit } from "./affirmative";
 import { educationFit } from "./education";
 import { experienceFit, impliedLevelFit } from "./experience";
 import { internshipFit } from "./internship";
@@ -138,6 +139,44 @@ export function languageWarnings(foldedJobText: string, languages: readonly Resu
   return warnings;
 }
 
+/** Inglês ou espanhol fluente pedido como requisito. */
+const FLUENT_DEMANDS = [
+  { name: "Inglês", label: "inglês", pattern: /\bingles (?:em nivel |nivel )?fluente|fluencia (?:em|no) ingles|\bfluent (?:in )?english|\benglish fluency/g },
+  { name: "Espanhol", label: "espanhol", pattern: /\bespanhol (?:em nivel |nivel )?fluente|fluencia (?:em|no) espanhol|\bfluent (?:in )?spanish|\bspanish fluency/g },
+] as const;
+const HARD_HEADING = /must|requisit|obrigat|required|requirement|necessari|exig|imprescind/g;
+const SOFT_HEADING = /nice to have|desejav|diferencia|plus\b|bonus|preferencia|preferred|will be a/g;
+
+function lastIndex(pattern: RegExp, text: string): number {
+  let last = -1;
+  for (const match of text.matchAll(pattern)) last = match.index;
+  return last;
+}
+
+/**
+ * Vaga que pede inglês (ou espanhol) fluente como requisito, quando o currículo
+ * diz um nível abaixo de avançado: sai da lista. Como diferencial, ou com o
+ * nível desconhecido, fica (o aviso de languageWarnings continua).
+ */
+export function languageExclusion(foldedJobText: string, languages: readonly ResumeLanguage[] | null): string | null {
+  if (!languages) return null;
+  const either = /\b(?:ingles|espanhol) (?:ou|e\/ou) (?:ingles|espanhol) (?:em nivel |nivel )?(?:avancado|fluente)/;
+  const strong = (name: string) =>
+    languages.some((language) => language.name === name && levelRank(language.level) >= levelRank("avancado"));
+  if (either.test(foldedJobText) && (strong("Inglês") || strong("Espanhol"))) return null;
+
+  for (const demand of FLUENT_DEMANDS) {
+    const own = languages.find((language) => language.name === demand.name);
+    if (!own?.level || levelRank(own.level) >= levelRank("avancado")) continue;
+    for (const match of foldedJobText.matchAll(demand.pattern)) {
+      const before = foldedJobText.slice(Math.max(0, match.index - 300), match.index);
+      if (lastIndex(SOFT_HEADING, before) > lastIndex(HARD_HEADING, before)) continue;
+      return `Pede ${demand.label} fluente: seu currículo diz ${LANGUAGE_LEVEL_LABELS[own.level]}`;
+    }
+  }
+  return null;
+}
+
 export function scoreJob(job: ScrapedJob, profile: SearchProfile, today: string): JobMatch {
   const title = job.title;
   const foldedTitle = fold(title);
@@ -178,6 +217,12 @@ export function scoreJob(job: ScrapedJob, profile: SearchProfile, today: string)
   // Palavras-chave do perfil e habilidades do currículo ("SQL" também vale "MySQL")
   const haystack = fold(`${title} ${job.text}`);
 
+  // Vaga só para um grupo de que a pessoa não faz parte
+  const affirmative = affirmativeFit(foldedTitle, haystack, profile.affirmativeGroups ?? null);
+  if (affirmative.excluded) return excluded(affirmative.excluded);
+  const language = languageExclusion(haystack, profile.resumeLanguages);
+  if (language) return excluded(language);
+
   // Formação pedida na descrição, comparada com a do currículo
   const education = educationFit(haystack, job.jobType, profile.resumeEducation, Number(today.slice(0, 4)));
   if (education.excluded) return excluded(education.excluded);
@@ -216,6 +261,7 @@ export function scoreJob(job: ScrapedJob, profile: SearchProfile, today: string)
   ].filter((reason): reason is string => typeof reason === "string" && reason !== "");
   const warnings = [
     ...(lowSalary ? [`${formatCurrency(job.salaryCents)}: abaixo do seu mínimo`] : []),
+    ...(affirmative.warning ? [affirmative.warning] : []),
     ...languageWarnings(haystack, profile.resumeLanguages),
     ...education.warnings,
     ...experience.warnings,

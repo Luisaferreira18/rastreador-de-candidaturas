@@ -22,7 +22,7 @@ const COMPLETED_DEGREE =
 
 /** "Completo ou em andamento", logo depois: quem está cursando também serve. */
 const ALSO_STUDYING =
-  /^[^.;]{0,40}?(?:cursando|andamento|incomplet|em curso(?! de)|concluindo|fase de conclusao|ultimos? (?:anos?|semestres?|periodos?)|graduando|pursuing|currently|or equivalent)/;
+  /^[^.;]{0,40}?(?:cursando|andamento|incomplet|em curso(?!s| de)|concluindo|fase de conclusao|ultimos? (?:anos?|semestres?|periodos?)|graduando|pursuing|currently|or equivalent)/;
 /** "Técnico ou superior completo": o curso superior é só uma das opções. */
 const OTHER_OPTION = /(?:medio|tecnico|tecnologo)[^.;]{0,15}(?:ou|\/)\s*$/;
 /** "Não ter superior completo" (programas para quem ainda estuda). */
@@ -36,6 +36,11 @@ const SOFT = /desejav|diferencia(?:l|is)|preferenc|\bplus\b|\bbonus\b|nice to ha
 /** "Formação superior em X", sem dizer se precisa ter terminado. */
 const UNSPECIFIED_DEGREE = /(?<!pos[- ]?)(?:formacao superior|ensino superior|graduacao|bacharelado)[^.;]{0,15} em /;
 
+/** Pós-graduação exigida: a graduação já tem de estar terminada. */
+const POSTGRAD_REQUIRED = /(?:acrescid[oa]s? de|possuir|ter|com) pos[- ]?graduacao|pos[- ]?graduacao (?:complet|concluid)/g;
+/** "Auxílio para pós-graduação" é benefício, não requisito. */
+const BENEFIT = /auxilio|bolsa|subsidio|incentivo|desconto|beneficio|reembolso/;
+
 /** Só a frase em que o termo aparece: "diferencial. Requisitos: superior completo" é exigência. */
 function sameSentence(before: string): string {
   return before.slice(before.lastIndexOf(".") + 1);
@@ -43,6 +48,12 @@ function sameSentence(before: string): string {
 
 /** A vaga pede curso superior terminado? */
 export function degreeDemand(foldedText: string): DegreeDemand {
+  for (const match of foldedText.matchAll(POSTGRAD_REQUIRED)) {
+    const before = sameSentence(foldedText.slice(Math.max(0, match.index - 80), match.index));
+    const after = foldedText.slice(match.index, match.index + 100).split(/;|\.(?!\d)/)[0];
+    if (SOFT.test(before) || SOFT.test(after) || BENEFIT.test(before) || STILL_STUDYING.test(before)) continue;
+    return "exigido";
+  }
   let demand: DegreeDemand = null;
   for (const match of foldedText.matchAll(COMPLETED_DEGREE)) {
     const after = foldedText.slice(match.index + match[0].length, match.index + match[0].length + 60);

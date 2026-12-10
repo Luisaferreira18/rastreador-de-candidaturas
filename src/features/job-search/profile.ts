@@ -3,6 +3,7 @@ import { parseEducationStatus, parseLanguages, type Resume } from "@/features/re
 import { centsToInput, parseBRLToCents } from "@/lib/format";
 import { JOB_TYPE_VALUES, WORK_MODEL_VALUES } from "@/lib/options";
 import type { Tables, TablesInsert } from "@/types/database";
+import { AFFIRMATIVE_GROUP_VALUES, isAffirmativeGroup } from "./affirmative";
 import { boardKey, parseBoardInput } from "./boards";
 import { UF_VALUES } from "./brazil";
 import type { BoardRef, SearchProfile } from "./types";
@@ -37,6 +38,9 @@ export const jobProfileFormSchema = z
       .array(z.string().refine((value) => parseBoardInput(value) !== null, "Link de página de vagas não reconhecido."))
       .max(20, "Use no máximo 20 páginas."),
     autoSearch: z.boolean(),
+    /** Marcado: vagas afirmativas de grupos fora de affirmativeGroups saem da lista. */
+    affirmativeFilter: z.boolean(),
+    affirmativeGroups: z.array(z.enum(AFFIRMATIVE_GROUP_VALUES)),
   })
   .refine((values) => values.useGupy || values.useCompanyBoards || values.extraBoards.length > 0, {
     message: "Escolha pelo menos uma fonte de vagas.",
@@ -59,6 +63,8 @@ export const emptyJobProfileFormValues: JobProfileFormValues = {
   useCompanyBoards: true,
   extraBoards: [],
   autoSearch: true,
+  affirmativeFilter: false,
+  affirmativeGroups: [],
 };
 
 /** Remove repetidos sem diferenciar maiúsculas ("SQL" e "sql"). */
@@ -88,6 +94,7 @@ export function toJobProfilePayload(values: JobProfileFormValues): Omit<TablesIn
       values.extraBoards.map((value) => parseBoardInput(value)).filter((board) => board !== null).map(boardKey),
     ),
     auto_search: values.autoSearch,
+    affirmative_groups: values.affirmativeFilter ? [...new Set(values.affirmativeGroups)] : null,
   };
 }
 
@@ -105,6 +112,8 @@ export function toJobProfileFormValues(row: JobProfileRow): JobProfileFormValues
     useCompanyBoards: row.use_company_boards,
     extraBoards: row.extra_boards,
     autoSearch: row.auto_search,
+    affirmativeFilter: row.affirmative_groups != null,
+    affirmativeGroups: (row.affirmative_groups ?? []).filter(isAffirmativeGroup),
   };
 }
 
@@ -141,5 +150,6 @@ export function toSearchProfile(
         }
       : null,
     resumeExperience: resume ? { months: resume.experience_months } : null,
+    affirmativeGroups: row.affirmative_groups ? row.affirmative_groups.filter(isAffirmativeGroup) : null,
   };
 }

@@ -148,6 +148,7 @@ type JobProfileRow = {
   use_company_boards: boolean;
   extra_boards: string[];
   auto_search: boolean;
+  affirmative_groups: string[] | null;
   last_run_at: string | null;
   last_run_stats: Json | null;
   created_at: string;

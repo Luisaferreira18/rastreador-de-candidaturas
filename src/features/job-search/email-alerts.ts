@@ -118,7 +118,8 @@ export type JobAlertContext = {
   profile: Pick<
     Tables<"job_profiles">,
     "roles" | "keywords" | "excluded_words" | "city" | "state" | "work_models" | "job_types" | "min_salary_cents" | "auto_search"
-  >;
+  > &
+    Partial<Pick<Tables<"job_profiles">, "affirmative_groups">>;
   resume: Pick<Tables<"resumes">, "skills" | "languages" | "course" | "education_status" | "graduation_year" | "experience_months"> | null;
   applications: { company: string; role_title: string; job_url: string | null }[];
   leads: { source: string; external_id: string; company: string; title: string; url: string }[];
