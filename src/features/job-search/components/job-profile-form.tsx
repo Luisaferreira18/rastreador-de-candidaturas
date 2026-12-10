@@ -18,6 +18,7 @@ import { centsToInput, parseBRLToCents } from "@/lib/format";
 import { JOB_TYPES, WORK_MODELS } from "@/lib/options";
 import { cn } from "@/lib/utils";
 import { saveJobProfile } from "../actions";
+import { AFFIRMATIVE_GROUPS } from "../affirmative";
 import { COMPANY_BOARDS, boardKey, parseBoardInput } from "../boards";
 import { STATES, isUF } from "../brazil";
 import { MAX_ROLES, jobProfileFormSchema, type JobProfileFormValues } from "../profile";
@@ -130,6 +131,7 @@ export function JobProfileForm({
     setError,
     setValue,
     getValues,
+    watch,
     formState: { errors, isSubmitted },
   } = useForm<JobProfileFormValues>({
     resolver: zodResolver(jobProfileFormSchema),
@@ -137,6 +139,8 @@ export function JobProfileForm({
     mode: "onSubmit",
     reValidateMode: "onChange",
   });
+
+  const affirmativeFilter = watch("affirmativeFilter");
 
   const onSubmit = handleSubmit((values) => {
     startTransition(async () => {
@@ -359,6 +363,41 @@ export function JobProfileForm({
             )}
           />
         </FormField>
+        <div className="grid gap-3 sm:col-span-2">
+          <Controller
+            control={control}
+            name="affirmativeFilter"
+            render={({ field }) => (
+              <CheckboxRow
+                id={fid("affirmativeFilter")}
+                checked={field.value}
+                onChange={field.onChange}
+                title="Filtrar vagas afirmativas"
+                description="Vagas só para um grupo de que você não faz parte saem da lista. Desmarcado, elas aparecem com um aviso."
+              />
+            )}
+          />
+          {affirmativeFilter && (
+            <Controller
+              control={control}
+              name="affirmativeGroups"
+              render={({ field }) => (
+                <div className="grid gap-1.5">
+                  <p className="text-xs text-muted-foreground">
+                    Marque os grupos de que você faz parte (pode deixar todos desmarcados):
+                  </p>
+                  <CheckboxPills
+                    id={fid("affirmativeGroups")}
+                    label="Grupos de vagas afirmativas de que você faz parte"
+                    options={AFFIRMATIVE_GROUPS}
+                    value={field.value}
+                    onChange={field.onChange}
+                  />
+                </div>
+              )}
+            />
+          )}
+        </div>
       </fieldset>
 
       <fieldset className="grid gap-5 border-t pt-6" disabled={pending}>

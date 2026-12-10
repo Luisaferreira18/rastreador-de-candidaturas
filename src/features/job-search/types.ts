@@ -1,5 +1,6 @@
 import type { EducationStatus, ResumeLanguage } from "@/features/resume/extract";
 import type { JobType, WorkModel } from "@/lib/options";
+import type { AffirmativeGroup } from "./affirmative";
 
 /** De onde a vaga veio. */
 export type JobSource = "gupy" | "greenhouse" | "lever" | "linkedin";
@@ -84,6 +85,8 @@ export type SearchProfile = {
   resumeEducation: ResumeEducation | null;
   /** Experiência do currículo, ou null sem currículo (`months` vazio: não deu para somar). */
   resumeExperience: { months: number | null } | null;
+  /** Grupos de vagas afirmativas de que a pessoa faz parte; null (ou ausente): não informou. */
+  affirmativeGroups?: AffirmativeGroup[] | null;
 };
 
 /** Resultado da nota de compatibilidade de uma vaga. */
