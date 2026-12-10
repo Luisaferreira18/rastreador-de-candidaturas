@@ -120,6 +120,26 @@ export async function completeJobs(
 }
 
 /**
+ * Sugestões ainda sem resposta que as regras atuais recusam (o filtro melhorou
+ * ou o perfil mudou depois que a vaga foi guardada). Só entram as vagas que
+ * voltaram nesta busca: as outras podem só não ter vindo.
+ */
+export function leadsOutOfProfile(
+  leads: readonly { id: string; source: string; external_id: string; status: string }[],
+  jobs: readonly ScrapedJob[],
+  profile: SearchProfile,
+  today: string,
+): string[] {
+  const byKey = new Map(jobs.map((job) => [`${job.source}:${job.externalId}`, job]));
+  return leads
+    .filter((lead) => {
+      const job = byKey.get(`${lead.source}:${lead.external_id}`);
+      return lead.status === "nova" && job !== undefined && scored(job, profile, today) === null;
+    })
+    .map((lead) => lead.id);
+}
+
+/**
  * Sugestões ainda sem resposta que o currículo descarta (formação ou experiência; vieram de
  * uma busca antiga, ou o currículo mudou). Só dá para saber das vagas que
  * voltaram nesta busca, porque a descrição não fica guardada.

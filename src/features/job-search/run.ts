@@ -14,6 +14,7 @@ import {
   collectJobs,
   completeJobs,
   leadsBlockedByResume,
+  leadsOutOfProfile,
   rankJobs,
   tasksForProfile,
   type JobCache,
@@ -74,10 +75,12 @@ export async function runSearchForUser(
   const skip = buildSkipCheck(existing.data ?? [], applications.data ?? []);
   const fresh = await completeJobs(ranked.filter((job) => !skip(job)).slice(0, MAX_NEW_PER_RUN), profile, today, fetchJson);
 
-  const blockedLeads = await leadsBlockedByResume(existing.data ?? [], jobs, profile, today, fetchJson);
-  if (blockedLeads.length > 0) {
-    // Apagar (e não descartar): se o currículo mudar, a vaga pode voltar.
-    const { error } = await supabase.from("job_leads").delete().in("id", blockedLeads).eq("status", "nova");
+  const outOfProfile = new Set(leadsOutOfProfile(existing.data ?? [], jobs, profile, today));
+  const remaining = (existing.data ?? []).filter((lead) => !outOfProfile.has(lead.id));
+  const outdatedLeads = [...outOfProfile, ...(await leadsBlockedByResume(remaining, jobs, profile, today, fetchJson))];
+  if (outdatedLeads.length > 0) {
+    // Apagar (e não descartar): se o perfil ou o currículo mudar, a vaga pode voltar.
+    const { error } = await supabase.from("job_leads").delete().in("id", outdatedLeads).eq("status", "nova");
     if (error) throw error;
   }
 
